@@ -1,0 +1,259 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SockerGram — регистрация и вход</title>
+  <style>
+    * { box-sizing: border-box }
+    [hidden] { display: none !important }
+    body {
+      margin: 0;
+      min-height: 100dvh;
+      display: grid;
+      place-items: center;
+      padding: 18px;
+      background: #0e1621;
+      color: #f3f7fb;
+      font: 16px/1.45 "Segoe UI", Arial, sans-serif;
+      color-scheme: dark;
+    }
+    main {
+      width: min(100%, 400px);
+      padding: 26px;
+      border: 1px solid #304151;
+      border-radius: 19px;
+      background: #17212b;
+    }
+    h1, h2, p { margin: 0 }
+    h1 { font-size: 24px; color: #70baff }
+    h2 { font-size: 26px; margin: 8px 0 18px }
+    form, #account { display: grid; gap: 13px }
+    label { display: grid; gap: 5px }
+    input, button { font: inherit; border-radius: 10px; padding: 11px 13px }
+    input {
+      width: 100%;
+      border: 1px solid #34485b;
+      background: #101b27;
+      color: white;
+    }
+    button { border: 0; cursor: pointer; background: #3390ec; color: white }
+    button:disabled { opacity: .6; cursor: wait }
+    .secondary { background: #26394a }
+    #status { margin-top: 14px; white-space: pre-wrap; overflow-wrap: anywhere }
+    #status:empty { display: none }
+    .error { color: #ffb3bf }
+    .ok { color: #91ddbc }
+    small { color: #a9bbca }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>SockerGram</h1>
+    <h2 id="heading">Создать аккаунт</h2>
+
+    <form id="form">
+      <label>Логин
+        <input id="login" required maxlength="24" autocomplete="username"
+          pattern="[A-Za-z][A-Za-z0-9_]{2,23}"
+          title="От 3 до 24 латинских букв, цифр или знаков _, начиная с буквы">
+      </label>
+
+      <label>Пароль
+        <input id="pass" required type="password" minlength="10"
+          maxlength="128" autocomplete="new-password">
+      </label>
+
+      <label id="repeatRow">Повторите пароль
+        <input id="repeat" required type="password" autocomplete="new-password">
+      </label>
+
+      <button id="submit" disabled>Зарегистрироваться</button>
+      <button id="switch" type="button" class="secondary">Уже есть аккаунт? Войти</button>
+    </form>
+
+    <section id="account" hidden>
+      <p id="who"></p>
+      <button id="retry" hidden>Повторить загрузку профиля</button>
+      <button id="logout" class="secondary">Выйти</button>
+    </section>
+
+    <p id="status" role="status">Подключение к Firebase…</p>
+  </main>
+
+  <script src="https://www.gstatic.com/firebasejs/11.10.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/11.10.0/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore-compat.js"></script>
+
+  <script>
+  (() => {
+    "use strict";
+
+    const $ = id => document.getElementById(id);
+
+    function status(text, error = false) {
+      $("status").textContent = text;
+      $("status").className = error ? "error" : "ok";
+    }
+
+    if (!window.firebase || !firebase.auth || !firebase.firestore) {
+      status("Не удалось загрузить Firebase. Проверьте доступ к www.gstatic.com.", true);
+      return;
+    }
+
+    const config = {
+      apiKey: "AIzaSyD8oSNtNo2_c64pWqm-2_RY9_dX4ONVpNI",
+      authDomain: "forunger-f26f8.firebaseapp.com",
+      projectId: "forunger-f26f8",
+      storageBucket: "forunger-f26f8.firebasestorage.app",
+      messagingSenderId: "899002141281",
+      appId: "1:899002141281:web:6b4af47a92f89c36c1b820",
+      measurementId: "G-TDT89N6B26"
+    };
+
+    // То же имя приложения, что у первого аккаунта в полном index.html.
+    const app = firebase.initializeApp(config, "sg-direct-0");
+    const auth = app.auth();
+    const db = app.firestore();
+    let registering = true;
+    let busy = false;
+    let revision = 0;
+
+    function explain(e) {
+      const errors = {
+        "auth/email-already-in-use": "Этот логин уже зарегистрирован. Введите пароль и нажмите «Войти».",
+        "auth/operation-not-allowed": "В Firebase откройте Authentication → Sign-in method и включите Email/Password.",
+        "auth/configuration-not-found": "Настройте Authentication и включите вход Email/Password.",
+        "auth/invalid-credential": "Неверный логин или пароль.",
+        "auth/invalid-login-credentials": "Неверный логин или пароль.",
+        "auth/wrong-password": "Неверный пароль.",
+        "auth/user-not-found": "Пользователь с таким логином не найден.",
+        "auth/weak-password": "Введите более сложный пароль.",
+        "auth/too-many-requests": "Слишком много попыток. Попробуйте позже.",
+        "auth/network-request-failed": "Ошибка сети при подключении к Firebase Authentication.",
+        "permission-denied": "Firestore отклонил доступ. Проверьте опубликованные правила для sgProfiles и sgWallets.",
+        "unavailable": "Firestore сейчас недоступен. Проверьте подключение и попробуйте ещё раз."
+      };
+      return errors[e.code] || e.message || String(e);
+    }
+
+    function setMode(create) {
+      registering = create;
+      $("heading").textContent = create ? "Создать аккаунт" : "Вход в аккаунт";
+      $("submit").textContent = create ? "Зарегистрироваться" : "Войти";
+      $("switch").textContent = create ? "Уже есть аккаунт? Войти" : "Создать аккаунт";
+      $("repeatRow").hidden = !create;
+      $("repeat").required = create;
+      $("pass").minLength = create ? 10 : 1;
+      $("pass").autocomplete = create ? "new-password" : "current-password";
+      status("");
+    }
+
+    async function loadAccount(user) {
+      const current = ++revision;
+      const login = user.email.split("@")[0].toLowerCase();
+      $("form").hidden = true;
+      $("account").hidden = false;
+      $("heading").textContent = "Ваш аккаунт";
+      $("who").textContent = "@" + login;
+      $("retry").hidden = true;
+      status("Вход выполнен. Загружаем профиль…");
+
+      try {
+        const profile = db.collection("sgProfiles").doc(user.uid);
+        const wallet = db.collection("sgWallets").doc(user.uid);
+
+        await db.runTransaction(async tx => {
+          const profileDoc = await tx.get(profile);
+          const walletDoc = await tx.get(wallet);
+
+          if (!profileDoc.exists) {
+            tx.set(profile, {
+              login,
+              name: login === "zxc" ? "Zxc" : login,
+              bio: "",
+              number: "",
+              verified: false,
+              role: login === "zxc" ? "Owner" : "User",
+              joined: firebase.firestore.FieldValue.serverTimestamp()
+            });
+          }
+
+          if (!walletDoc.exists) {
+            tx.set(wallet, { value: 0, last: "" });
+          }
+        });
+
+        if (current === revision) status("Аккаунт готов. Профиль сохранён в SockerGram.");
+      } catch (e) {
+        if (current !== revision) return;
+        $("retry").hidden = false;
+        status("Аккаунт уже создан. Повторная регистрация не нужна.\n" + explain(e), true);
+      }
+    }
+
+    $("switch").onclick = () => setMode(!registering);
+
+    $("form").onsubmit = async event => {
+      event.preventDefault();
+      if (busy) return;
+
+      const login = $("login").value.trim().toLowerCase();
+      const password = $("pass").value;
+
+      if (registering && login === "zxc") {
+        status("Zxc — аккаунт создателя. Используйте кнопку «Войти».", true);
+        return;
+      }
+
+      if (registering && password !== $("repeat").value) {
+        status("Пароли не совпадают.", true);
+        return;
+      }
+
+      busy = true;
+      $("submit").disabled = $("switch").disabled = true;
+      status(registering ? "Создаём аккаунт…" : "Выполняем вход…");
+
+      try {
+        const email = login + "@login.sockergram.invalid";
+        const result = registering
+          ? await auth.createUserWithEmailAndPassword(email, password)
+          : await auth.signInWithEmailAndPassword(email, password);
+
+        $("pass").value = $("repeat").value = "";
+        await loadAccount(result.user);
+      } catch (e) {
+        if (e.code === "auth/email-already-in-use") setMode(false);
+        status(explain(e), true);
+      } finally {
+        busy = false;
+        $("submit").disabled = $("switch").disabled = false;
+      }
+    };
+
+    $("retry").onclick = async () => {
+      if (auth.currentUser) await loadAccount(auth.currentUser);
+    };
+
+    $("logout").onclick = async () => {
+      try { await auth.signOut(); }
+      catch (e) { status(explain(e), true); }
+    };
+
+    auth.onAuthStateChanged(user => {
+      $("submit").disabled = busy;
+      if (busy) return;
+      if (user) {
+        loadAccount(user);
+      } else {
+        revision++;
+        $("form").hidden = false;
+        $("account").hidden = true;
+        setMode(true);
+      }
+    });
+  })();
+  </script>
+</body>
+</html>
