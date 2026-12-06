@@ -1,0 +1,1154 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0e1621">
+  <title>SockerGram</title>
+
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #0e1621;
+      --panel: #17212b;
+      --raised: #203142;
+      --line: #2a3948;
+      --text: #f4f8fc;
+      --muted: #9badbd;
+      --blue: #3390ec;
+    }
+
+    * { box-sizing: border-box }
+    [hidden] { display: none !important }
+
+    body {
+      margin: 0;
+      color: var(--text);
+      background: var(--bg);
+      font: 15px/1.45 "Segoe UI", Arial, sans-serif;
+    }
+
+    button, input, textarea, select { font: inherit }
+
+    button {
+      cursor: pointer;
+      color: inherit;
+      border: 0;
+      border-radius: 11px;
+      background: var(--raised);
+      padding: 10px 14px;
+    }
+
+    button:hover { filter: brightness(1.15) }
+    button:disabled { opacity: .5; cursor: wait }
+    button:focus-visible, input:focus, textarea:focus, select:focus {
+      outline: 2px solid #71baff;
+      outline-offset: 2px;
+    }
+
+    input:not([type="checkbox"]), textarea, select {
+      width: 100%;
+      min-width: 0;
+      padding: 11px 13px;
+      border: 1px solid var(--line);
+      border-radius: 11px;
+      background: #101c28;
+      color: var(--text);
+    }
+
+    input[type="checkbox"] { accent-color: var(--blue) }
+    textarea { resize: vertical }
+    h1, h2, h3, p { margin: 0 }
+    h1, h2, h3 { letter-spacing: -.04em }
+    small, .muted { color: var(--muted) }
+    a { color: #8ac8ff }
+    label { display: grid; gap: 6px }
+    .primary { background: var(--blue); color: white; font-weight: 650 }
+    .link { color: #8ecaff; background: none; padding: 4px }
+    .stack { display: grid; gap: 13px }
+    .row { display: flex; align-items: center; gap: 9px; flex-wrap: wrap }
+    .row > .grow { flex: 1; min-width: 110px }
+    .spread { justify-content: space-between }
+    .wide { width: 100% }
+    .error { color: #ffafb7; white-space: pre-wrap }
+    .error:empty { display: none }
+    .avatar { width: 42px; height: 42px; border-radius: 50%; object-fit: cover }
+    .initial {
+      display: inline-grid; place-items: center; flex-shrink: 0;
+      background: linear-gradient(145deg,#37a6d9,#3563a8);
+      color: white; font-weight: 700;
+    }
+
+    #entry {
+      min-height: 100dvh; max-width: 1360px; margin: auto;
+      display: flex; flex-direction: column; padding: 0 clamp(20px,6vw,90px);
+    }
+
+    .mast { min-height: 76px; display: flex; align-items: center; gap: 10px }
+    .brand { font-size: 23px; font-weight: 700; letter-spacing: -1px }
+    .mast .avatar { width: 35px; height: 35px }
+
+    .entry-grid {
+      flex: 1; display: grid; align-items: center;
+      grid-template-columns: 1.1fr .9fr; gap: clamp(32px,7vw,100px);
+      padding: 20px 0 48px;
+    }
+
+    .poster {
+      position: relative; overflow: hidden; isolation: isolate;
+      min-height: clamp(410px,65vh,620px); border-radius: 30px;
+      background:
+        linear-gradient(#ffffff0b 1px,transparent 1px) 0 0 / 38px 38px,
+        linear-gradient(90deg,#ffffff0b 1px,transparent 1px) 0 0 / 38px 38px,
+        radial-gradient(ellipse at 95% 0%,#5bc6ed,transparent 55%),
+        linear-gradient(145deg,#309ee9,#1754aa);
+    }
+
+    .orbit {
+      position: absolute; top: 39%; left: 50%;
+      width: 92%; aspect-ratio: 1; border: 1px solid #d1efff77;
+      border-radius: 50%; transform: translate(-50%,-50%) rotate(-28deg) scaleY(.55);
+    }
+
+    .orbit.second { width: 135%; opacity: .6 }
+    .orbit.third { width: 55%; opacity: .7 }
+
+    .poster-logo {
+      position: absolute; top: 39%; left: 50%; width: 27%; aspect-ratio: 1;
+      display: grid; place-items: center; border-radius: 29%;
+      transform: translate(-50%,-50%) rotate(-12deg);
+      background: linear-gradient(140deg,#fff,#bdeaff);
+      box-shadow: inset 1px 2px 3px white, 4px 8px 0 #83c9ee, 8px 20px 36px #104c9166;
+    }
+
+    .poster-logo img { width: 71%; border-radius: 50% }
+    .poster-copy { position: absolute; left: 8%; right: 7%; bottom: 9% }
+    .poster h1 { font-size: clamp(40px,5vw,76px); line-height: 1 }
+    .poster p { margin-top: 14px; color: #e0f2ff }
+    .auth-box { width: 100%; max-width: 415px; margin: auto }
+    .auth-box h2 { font-size: clamp(32px,3vw,46px) }
+    .tabs { background: #15222f; padding: 4px; border-radius: 13px; display: flex }
+    .tabs button { flex: 1; background: none; color: var(--muted) }
+    .tabs button.active { background: #2b3c4e; color: white }
+    .check { display: flex; align-items: center; gap: 7px; color: var(--muted) }
+    .foot { border-top: 1px solid var(--line); padding: 16px 0; color: var(--muted) }
+
+    #app {
+      height: 100dvh; display: grid;
+      grid-template-columns: minmax(235px,310px) minmax(0,1fr);
+    }
+
+    aside {
+      min-width: 0; overflow: auto; background: var(--panel);
+      border-right: 1px solid var(--line); padding: 16px 12px;
+    }
+
+    aside header { display: flex; align-items: center; gap: 8px; margin: 0 3px 14px }
+    aside header .avatar { width: 33px; height: 33px }
+    .tools { display: flex; flex-wrap: wrap; gap: 5px; margin: 12px 0 }
+    .tools button { font-size: 13px; padding: 7px 9px }
+    .chat-row {
+      width: 100%; display: flex; align-items: center; gap: 10px;
+      padding: 10px 8px; background: transparent; text-align: left;
+    }
+    .chat-row.active, .chat-row:hover { background: #24405a }
+    .chat-label { display: grid; min-width: 0 }
+    .chat-label > * { overflow: hidden; white-space: nowrap; text-overflow: ellipsis }
+
+    #room { min-width: 0; display: flex; flex-direction: column; overflow: hidden }
+    #room-head {
+      min-height: 64px; padding: 10px 17px; display: flex; align-items: center;
+      gap: 8px; background: var(--panel); border-bottom: 1px solid var(--line);
+    }
+    #room-title { flex: 1; min-width: 0 }
+    #room-title strong, #room-title small { display: block }
+
+    #feed {
+      flex: 1; overflow: auto; display: flex; flex-direction: column;
+      gap: 9px; padding: 19px clamp(10px,3vw,45px);
+      background: radial-gradient(#26405677 1px, transparent 1px) 0 0 / 18px 18px;
+    }
+
+    .empty { margin: auto; text-align: center; color: var(--muted); padding: 24px }
+    .msg {
+      align-self: flex-start; max-width: min(83%,600px);
+      padding: 8px 12px; background: #243647;
+      border-radius: 15px 15px 15px 4px; overflow-wrap: anywhere;
+    }
+    .msg.mine { align-self: flex-end; background: #214b70; border-radius: 15px 15px 4px 15px }
+    .msg p { white-space: pre-wrap }
+    .msg footer { display: flex; justify-content: flex-end; align-items: center; gap: 7px }
+    .msg footer button { padding: 0 4px; background: transparent }
+    .msg img, .msg video { display: block; max-width: 100%; max-height: 280px; border-radius: 8px }
+    .msg audio { max-width: 100% }
+    .quote { margin: 5px 0; padding: 4px 8px; border-left: 3px solid #63b4fa; color: #cee7ff }
+    .strip { background: #203346; padding: 8px 14px; font-size: 13px }
+    #compose { padding: 9px; background: var(--panel); display: flex; align-items: center; gap: 6px }
+    #compose textarea { resize: none; min-height: 42px; height: 42px }
+    #compose button { flex-shrink: 0 }
+
+    dialog {
+      width: min(520px,94vw); max-height: 88dvh; overflow: auto;
+      color: var(--text); background: var(--panel);
+      border: 1px solid #3a4c5d; border-radius: 19px; padding: 0;
+    }
+    dialog::backdrop { background: #020a14bb; backdrop-filter: blur(4px) }
+    .dialog-head {
+      display: flex; justify-content: space-between; align-items: center;
+      position: sticky; top: 0; z-index: 1; background: var(--panel);
+      border-bottom: 1px solid var(--line); padding: 12px 16px;
+    }
+    #body { padding: 17px }
+    .card { display: grid; gap: 9px; padding: 13px; border: 1px solid var(--line); border-radius: 13px }
+    .gift-art { width: 100%; height: 130px; object-fit: contain; background: #213344; border-radius: 9px }
+    .badge { color: #63b9ff }
+    .gold { color: #ffd56b }
+    #status {
+      position: fixed; bottom: 15px; left: 50%; transform: translateX(-50%);
+      z-index: 20; max-width: 92vw; padding: 9px 14px; border-radius: 11px;
+      background: #30485d; box-shadow: 0 8px 25px #0004; pointer-events: none;
+    }
+    #status:empty { display: none }
+    #back { display: none }
+
+    @media(max-width:700px) {
+      .entry-grid { grid-template-columns: 1fr; gap: 22px; padding-top: 0 }
+      .poster { min-height: 135px; border-radius: 19px }
+      .poster-copy { left: 6%; bottom: 19% }
+      .poster h1 { font-size: 33px }
+      .poster p { font-size: 12px; max-width: 210px; margin-top: 5px }
+      .poster-logo { left: 80%; top: 48%; width: 64px }
+      .orbit { left: 85%; width: 45% }
+      .orbit.second { width: 75% }
+      .orbit.third { width: 26% }
+      .mast { min-height: 62px }
+      #app { grid-template-columns: 1fr }
+      #app:not(.opened) #room, #app.opened aside { display: none }
+      #back { display: block }
+      #compose { gap: 3px; padding: 6px }
+      #compose button { padding: 8px }
+      #room-head { padding: 7px }
+    }
+  </style>
+</head>
+
+<body>
+  <section id="entry">
+    <header class="mast">
+      <img class="avatar logo" alt="">
+      <span class="brand">SockerGram</span>
+    </header>
+
+    <main class="entry-grid">
+      <section class="poster">
+        <i class="orbit"></i><i class="orbit second"></i><i class="orbit third"></i>
+        <div class="poster-logo"><img class="logo" alt=""></div>
+        <div class="poster-copy">
+          <h1>SockerGram</h1>
+          <p>Личные чаты, голосовые сообщения и коллекционные подарки.</p>
+        </div>
+      </section>
+
+      <section class="auth-box stack">
+        <h2 id="auth-title">Вход в аккаунт</h2>
+        <div class="tabs">
+          <button id="login-tab" class="active">Вход</button>
+          <button id="register-tab">Регистрация</button>
+        </div>
+
+        <form id="auth-form" class="stack">
+          <label>Логин
+            <input name="login" required autocomplete="username"
+                   pattern="[A-Za-z][A-Za-z0-9_]{2,23}" maxlength="24"
+                   title="От 3 до 24 латинских букв, цифр или знаков _, начиная с буквы">
+          </label>
+          <label id="recovery-row" hidden>Ключ восстановления
+            <input name="recovery" autocomplete="off">
+          </label>
+          <label>Пароль
+            <input name="pass" type="password" required maxlength="128"
+                   autocomplete="current-password">
+          </label>
+          <label id="repeat-row" hidden>Повторите пароль
+            <input name="repeat" type="password" autocomplete="new-password">
+          </label>
+          <label class="check">
+            <input name="remember" type="checkbox" checked> Запомнить меня
+          </label>
+          <p id="auth-error" class="error" role="alert"></p>
+          <button id="enter" class="primary">Войти</button>
+        </form>
+
+        <button id="recover-tab" class="link">Забыли пароль?</button>
+        <button id="return-account" hidden>Вернуться к другому аккаунту</button>
+      </section>
+    </main>
+    <footer class="foot">SockerGram · Русский</footer>
+  </section>
+
+  <section id="app" hidden>
+    <aside>
+      <header><img class="avatar logo" alt=""><span class="brand">SockerGram</span></header>
+      <div id="me" class="muted"></div>
+      <nav id="tools" class="tools"></nav>
+      <input id="chat-filter" placeholder="Поиск чатов" aria-label="Поиск чатов">
+      <div id="chats"></div>
+    </aside>
+
+    <main id="room">
+      <header id="room-head">
+        <button id="back" aria-label="Назад">‹</button>
+        <div id="room-title"><strong>Сообщения</strong><small></small></div>
+        <button id="find-message" hidden aria-label="Поиск по сообщениям">Поиск</button>
+        <button id="peer-info" hidden>Профиль</button>
+      </header>
+      <div id="pin" class="strip" hidden></div>
+      <section id="feed" aria-label="Переписка"></section>
+      <div id="draft-info" class="strip" hidden></div>
+      <form id="compose" hidden>
+        <button type="button" id="attach" aria-label="Прикрепить файл">＋</button>
+        <textarea id="text" maxlength="6000" placeholder="Сообщение"></textarea>
+        <button type="button" id="voice" aria-label="Записать голосовое сообщение">🎙</button>
+        <button class="primary" aria-label="Отправить">➤</button>
+        <input id="file" type="file" hidden>
+      </form>
+    </main>
+  </section>
+
+  <dialog id="dialog">
+    <div class="dialog-head"><h2 id="dialog-title"></h2><button id="close">Закрыть</button></div>
+    <div id="body" class="stack"></div>
+  </dialog>
+  <div id="status" role="status"></div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js";
+    import {
+      getAuth, signInWithCustomToken, signOut, setPersistence,
+      browserLocalPersistence, browserSessionPersistence, onAuthStateChanged
+    } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js";
+    import {
+      getFirestore, collection, doc, getDoc, getDocs, query, where, orderBy,
+      limit, documentId, startAt, endAt, onSnapshot
+    } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
+    import {
+      getFunctions, httpsCallable
+    } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-functions.js";
+    import {
+      getStorage, ref, uploadBytes, getBlob
+    } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-storage.js";
+
+    const config = {
+      apiKey: "AIzaSyD8oSNtNo2_c64pWqm-2_RY9_dX4ONVpNI",
+      authDomain: "forunger-f26f8.firebaseapp.com",
+      projectId: "forunger-f26f8",
+      storageBucket: "forunger-f26f8.firebasestorage.app",
+      messagingSenderId: "899002141281",
+      appId: "1:899002141281:web:6b4af47a92f89c36c1b820",
+      measurementId: "G-TDT89N6B26"
+    };
+
+    const logo = "data:image/webp;base64,UklGRkQCAABXRUJQVlA4IDgCAAAwDQCdASowADAAPq1GnEmmI6KhKq6owBWJbACdMoR/F6T5glX/w+0THLhEfm/eNeYDzoPR3/pt8z3netASIHa0GcKge6ilURoKZj5++4SJ8jIFfq8bB9GuIfiIbypZJBx1N18+DbemysDmvt/LWljmLcQA/v4wUgS4StsepsCT3bopLBqiTC72AaX9hmZ9V1Wfuf2hcQ2zf03SYPQk0QE6yH5YJ+hV4gm4e3O4l/ey9dO5UpnBWLj+oCVNgUnP2Y31+HCcFdh3FbvFdE/POvafisK7EkyrvqvEylLCePldKwJdEYepYW5NPtT56skPFTAgFnFIyFECEGzN8rspPZ+RBzY83ZVCnwu8Kyos0qFXIKVDyNQt5y/vgjx/JcKUv+cERg1VRb7x3hji5Z1rpD0fnp7Eob1NZHpwwF4TOKRYcz6vH+Gyv684hGQNwbQc3S9aLMX7CPH0nphfnHrC+0otPIwA9QXm6tI+ec18/a/VXizvDP0z6LNIWmGCu2LP8OOWSBWhpmrXZ0ar7/TsfZxBvuvp3takGBStjHXG9y1gGQOmlXyR+viecW8yMWQYD+Rg/NTUfRyXn3STk7oFN2RYBZtmxJIOEZNRKCN2ioOKdBG+z4PTVZfOzp9ErY1xQH53smhaQNiYF+owQZbLHa9ItPAWMACWG3QlBHNT+AFRnFtZWkyGIaWcHa5VPN2pvR9e0raGxHMUTXhyAnjbo5DIo0YZKb2dCkbA7aSLsxzs064SpBHDoYAA";
+    document.querySelectorAll(".logo").forEach(img => img.src = logo);
+
+    const $ = id => document.getElementById(id);
+    const clock = n => new Date(n).toLocaleTimeString("ru-RU", {
+      hour: "2-digit", minute: "2-digit"
+    });
+    const date = n => new Date(n).toLocaleString("ru-RU");
+    const levels = ["Ordinary", "Improved", "Rare", "Epic", "Legendary"];
+
+    function el(tag, text = "", cls = "") {
+      const node = document.createElement(tag);
+      node.className = cls;
+      node.textContent = text;
+      return node;
+    }
+
+    function errorText(error) {
+      if (!navigator.onLine) return "Нет подключения к интернету.";
+      if (["functions/internal", "functions/unavailable", "functions/deadline-exceeded"]
+          .includes(error?.code)) {
+        return "Firebase недоступен. Проверьте сеть и публикацию функции api в us-central1.";
+      }
+      return error?.message || String(error);
+    }
+
+    let toastTimer;
+    function tell(text) {
+      $("status").textContent = text;
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => $("status").textContent = "", 4500);
+    }
+
+    function button(text, action, cls = "") {
+      const node = el("button", text, cls);
+      node.type = "button";
+      node.onclick = async () => {
+        node.disabled = true;
+        try { await action(); }
+        catch (e) { showError(e); }
+        finally { node.disabled = false; }
+      };
+      return node;
+    }
+
+    function showError(e) {
+      const text = errorText(e);
+      if ($("dialog").open) {
+        let box = $("body").querySelector(".error");
+        if (!box) { box = el("p", "", "error"); $("body").prepend(box); }
+        box.textContent = text;
+      } else tell(text);
+    }
+
+    function modal(title, ...nodes) {
+      $("dialog-title").textContent = title;
+      $("body").replaceChildren(...nodes);
+      if (!$("dialog").open) $("dialog").showModal();
+    }
+
+    $("close").onclick = () => $("dialog").close();
+
+    function input(label, value = "", type = "text") {
+      const wrap = el("label", label);
+      const control = el("input");
+      control.type = type;
+      control.value = value;
+      wrap.append(control);
+      return [wrap, control];
+    }
+
+    const clients = [0, 1].map(i => {
+      const app = initializeApp(config, "sockergram-" + i);
+      return {
+        auth: getAuth(app), db: getFirestore(app), storage: getStorage(app),
+        api: httpsCallable(getFunctions(app, "us-central1"), "api")
+      };
+    });
+
+    let slot = Number(localStorage.getItem("sg.slot")) === 1 ? 1 : 0;
+    let mode = "login", generation = 0, stops = [], messageStop, heartbeat;
+    let uid = "", sid = "", current = "", chats = [], messages = [];
+    let profiles = new Map(), watched = new Set(), balance = 0, role = "User";
+    let user = {}, contacts = [], notices = [], search = "", reply = "", editing = "";
+    let attachment = null, recording = null, recordingStream = null, typingAt = 0;
+    let media = new Map(), sending = false, authBusy = false;
+
+    const client = () => clients[slot];
+
+    async function api(op, args = {}, requestId = crypto.randomUUID()) {
+      const fn = client().api;
+      const payload = { op, ...args, requestId };
+      try { return (await fn(payload)).data; }
+      catch (e) {
+        if (["functions/unavailable","functions/deadline-exceeded"].includes(e.code)
+            && !["register","login","recover"].includes(op)) {
+          return (await fn(payload)).data;
+        }
+        throw e;
+      }
+    }
+
+    async function rows(path, ...conditions) {
+      const q = query(collection(client().db, ...path.split("/")), ...conditions);
+      return (await getDocs(q)).docs.map(d => ({ ...d.data(), id: d.id }));
+    }
+
+    function watch(path, conditions, callback) {
+      const version = generation;
+      const q = query(collection(client().db, path), ...conditions);
+      stops.push(onSnapshot(q, result => {
+        if (generation === version) callback(result.docs.map(d => ({ ...d.data(), id: d.id })));
+      }, e => { if (generation === version) showError(e); }));
+    }
+
+    function watchOne(collectionName, id, cb) {
+      const version = generation;
+      stops.push(onSnapshot(doc(client().db, collectionName, id), d => {
+        if (version === generation) cb(d.data() || {});
+      }, e => { if (version === generation) showError(e); }));
+    }
+
+    function track(id) {
+      if (!id || watched.has(id)) return;
+      watched.add(id);
+      watchOne("profiles", id, p => {
+        profiles.set(id, p);
+        if (id === uid) localStorage.setItem("sg.name." + slot, p.login || "");
+        drawSidebar();
+        drawHeader();
+      });
+    }
+
+    const profile = id => profiles.get(id) || { uid: id, first: "…", login: "" };
+    const full = p => [p.first, p.last].filter(Boolean).join(" ") || p.login;
+    const display = p => full(p) + (p.verified ? " ✔" : "") + (p.role === "Owner" ? " ♛" : "");
+    const activeChat = () => chats.find(c => c.id === current);
+    const other = c => c.members.find(id => id !== uid) || uid;
+    const presence = p => p.visible && Date.now() - p.lastSeen < 100000 ? "в сети" : "не в сети";
+
+    async function fileURL(path) {
+      if (!media.has(path)) {
+        const cache = media;
+        cache.set(path, getBlob(ref(client().storage, path))
+          .then(blob => URL.createObjectURL(blob))
+          .catch(e => { cache.delete(path); throw e; }));
+      }
+      return media.get(path);
+    }
+
+    function avatar(p) {
+      if (!p.avatar && p.role !== "Owner") {
+        return el("span", (p.first || p.login || "·")[0].toUpperCase(), "avatar initial");
+      }
+      const img = el("img", "", "avatar");
+      img.alt = full(p);
+      if (p.avatar) fileURL(p.avatar).then(url => img.src = url).catch(() => {});
+      else img.src = logo;
+      return img;
+    }
+
+    function authMode(next) {
+      mode = next;
+      const newPass = next !== "login";
+      $("auth-title").textContent = { login: "Вход в аккаунт", register: "Создать аккаунт",
+        recover: "Восстановить доступ" }[next];
+      $("enter").textContent = { login: "Войти", register: "Зарегистрироваться",
+        recover: "Восстановить доступ" }[next];
+      $("repeat-row").hidden = !newPass;
+      $("recovery-row").hidden = next !== "recover";
+      $("auth-form").elements.repeat.required = newPass;
+      $("auth-form").elements.recovery.required = next === "recover";
+      $("auth-form").elements.pass.minLength = newPass ? 10 : 1;
+      $("auth-form").elements.pass.autocomplete = newPass ? "new-password" : "current-password";
+      $("auth-error").textContent = "";
+      $("login-tab").classList.toggle("active", next === "login");
+      $("register-tab").classList.toggle("active", next === "register");
+    }
+
+    $("login-tab").onclick = () => authMode("login");
+    $("register-tab").onclick = () => authMode("register");
+    $("recover-tab").onclick = () => authMode("recover");
+
+    $("auth-form").onsubmit = async e => {
+      e.preventDefault();
+      if (authBusy) return;
+      const f = e.currentTarget.elements;
+      if (mode !== "login" && f.pass.value !== f.repeat.value) {
+        $("auth-error").textContent = "Пароли не совпадают.";
+        return;
+      }
+      authBusy = true;
+      $("enter").disabled = true;
+      $("auth-error").textContent = "";
+      try {
+        await setPersistence(client().auth, f.remember.checked
+          ? browserLocalPersistence : browserSessionPersistence);
+        const result = await api(mode, {
+          login: f.login.value.trim(), pass: f.pass.value,
+          recovery: f.recovery.value.trim(), device: navigator.platform || "Браузер"
+        });
+        if (result.recovery) {
+          modal("Ключ восстановления",
+            el("p", "Сохраните ключ в менеджере паролей. Он понадобится для восстановления доступа."),
+            el("code", result.recovery));
+        }
+        await signInWithCustomToken(client().auth, result.token);
+        $("auth-form").reset();
+        await activate();
+      } catch (err) { $("auth-error").textContent = errorText(err); }
+      finally { authBusy = false; $("enter").disabled = false; }
+    };
+
+    function clearChat() {
+      messageStop?.();
+      messageStop = null;
+      if (recording?.state === "recording") {
+        recording.onstop = null;
+        recording.stop();
+      }
+      recordingStream?.getTracks().forEach(t => t.stop());
+      recording = recordingStream = null;
+      $("voice").textContent = "🎙";
+      current = reply = editing = search = "";
+      messages = [];
+      attachment = null;
+      $("text").value = "";
+      $("file").value = "";
+      draftInfo();
+    }
+
+    async function activate() {
+      const version = ++generation;
+      clearChat();
+      stops.splice(0).forEach(stop => stop());
+      clearInterval(heartbeat);
+      for (const promise of media.values()) promise.then(URL.revokeObjectURL).catch(() => {});
+      media = new Map();
+      profiles = new Map(); watched = new Set();
+      chats = []; contacts = []; notices = []; user = {}; balance = 0; role = "User";
+      uid = client().auth.currentUser?.uid || "";
+      localStorage.setItem("sg.slot", String(slot));
+      $("entry").hidden = !!uid;
+      $("app").hidden = !uid;
+      $("app").classList.remove("opened");
+      $("return-account").hidden = !clients[1 - slot].auth.currentUser;
+
+      if (!uid) { authMode("login"); return; }
+
+      const token = await client().auth.currentUser.getIdTokenResult();
+      if (version !== generation) return;
+      sid = token.claims.sid;
+      track(uid);
+      watchOne("roles", uid, d => { role = d.role; drawSidebar(); });
+      watchOne("balances", uid, d => { balance = d.value || 0; drawSidebar(); });
+      watchOne("users", uid, d => { user = d; });
+      watch("contacts", [where("members", "array-contains", uid)], list => {
+        contacts = list; list.forEach(c => c.members.forEach(track));
+      });
+      watch("chats", [where("members", "array-contains", uid)], list => {
+        chats = list.sort((a,b) => b.updated - a.updated);
+        chats.forEach(c => c.members.forEach(track));
+        drawSidebar(); drawHeader();
+        markRead();
+      });
+      let first = true;
+      watch("notifications", [where("uid", "==", uid)], list => {
+        const known = new Set(notices.map(n => n.id));
+        notices = list.sort((a,b) => b.at - a.at);
+        const fresh = notices.find(n => !known.has(n.id) && !n.seen);
+        if (!first && fresh && user.alerts) tell(fresh.message);
+        first = false;
+      });
+      const pulse = async () => {
+        if (document.hidden || version !== generation) return;
+        try { await api("heartbeat"); }
+        catch (e) {
+          if (version !== generation) return;
+          if (e.code === "functions/unauthenticated") {
+            await signOut(client().auth);
+            tell("Сессия завершена. Войдите снова.");
+          } else showError(e);
+        }
+      };
+      pulse();
+      heartbeat = setInterval(pulse, 45000);
+      drawSidebar(); drawHeader(); drawMessages();
+    }
+
+    async function switchAccount() {
+      $("dialog").close();
+      slot = 1 - slot;
+      await activate();
+    }
+    $("return-account").onclick = switchAccount;
+
+    function drawSidebar() {
+      if (!uid) return;
+      $("me").textContent = "@" + (profile(uid).login || "…") + " · " + balance + " SG";
+      const tools = [
+        ["Найти", findPerson], ["Контакты", contactList],
+        ["Избранное", async () => openChat((await api("openChat", { target: uid })).id)],
+        ["Подарки", () => shop("catalog")], ["Маркет", () => shop("market")],
+        ["Уведомления", notifications], ["Настройки", settings],
+        ["Аккаунты", accounts]
+      ];
+      if (["Owner", "Admin"].includes(role)) tools.push(["Управление", adminPanel]);
+      $("tools").replaceChildren(...tools.map(([name, action]) => button(name, action)));
+      const term = $("chat-filter").value.trim().toLowerCase();
+      $("chats").replaceChildren();
+      for (const c of chats) {
+        const p = profile(other(c));
+        const name = c.saved ? "Избранное" : display(p);
+        if (!(name + " " + p.login).toLowerCase().includes(term)) continue;
+        const item = button("", () => openChat(c.id), "chat-row" + (current === c.id ? " active" : ""));
+        const label = el("span", "", "chat-label");
+        label.append(el("b", name), el("small", c.preview || "Нет сообщений"));
+        item.append(c.saved ? el("span", "★", "avatar initial") : avatar(p), label);
+        $("chats").append(item);
+      }
+    }
+    $("chat-filter").oninput = drawSidebar;
+
+    function drawHeader() {
+      const c = activeChat();
+      const p = c ? profile(other(c)) : null;
+      $("room-title").firstElementChild.textContent = c ? c.saved ? "Избранное" : display(p) : "Сообщения";
+      $("room-title").lastElementChild.textContent = c
+        ? c.saved ? "Личное хранилище" : c.typing?.[p.uid] > Date.now() ? "печатает…" : presence(p)
+        : "";
+      $("peer-info").hidden = !c || c.saved;
+      $("find-message").hidden = !c;
+      $("compose").hidden = !current;
+      $("pin").hidden = !c?.pin;
+      if (c?.pin) {
+        const m = messages.find(m => m.id === c.pin);
+        $("pin").textContent = "Закреплено · " + (m?.text || m?.file?.name || "Сообщение");
+      }
+    }
+
+    async function openChat(id) {
+      $("dialog").close();
+      if (current !== id) clearChat();
+      current = id;
+      $("app").classList.add("opened");
+      const version = generation;
+      messageStop?.();
+      messageStop = onSnapshot(query(collection(client().db, "chats", id, "messages"),
+        orderBy("at")), result => {
+        if (current !== id || generation !== version) return;
+        messages = result.docs.map(d => ({ ...d.data(), id: d.id }));
+        drawHeader(); drawMessages(); markRead();
+      }, showError);
+      drawSidebar(); drawHeader(); drawMessages();
+    }
+
+    let readPending = "";
+    async function markRead() {
+      const c = activeChat();
+      if (!c?.lastId || document.hidden || c.read?.[uid] >= c.updated) return;
+      const k = c.id + c.lastId;
+      if (readPending === k) return;
+      readPending = k;
+      try { await api("message", { mode: "read", chat: c.id }); }
+      catch (e) { showError(e); }
+      finally { if (readPending === k) readPending = ""; }
+    }
+
+    document.addEventListener("visibilitychange", () => { if (!document.hidden) markRead(); });
+    $("back").onclick = () => { clearChat(); $("app").classList.remove("opened"); drawSidebar(); drawHeader(); };
+    $("peer-info").onclick = () => showProfile(profile(other(activeChat())));
+    $("find-message").onclick = () => {
+      const term = prompt("Поиск по сообщениям. Пустая строка сбрасывает поиск.", search);
+      if (term !== null) { search = term.trim().toLowerCase(); drawMessages(); }
+    };
+
+    function drawMessages() {
+      const feed = $("feed");
+      const nearBottom = feed.scrollHeight - feed.scrollTop - feed.clientHeight < 80;
+      feed.replaceChildren();
+      const c = activeChat();
+      const list = messages.filter(m => !search ||
+        (m.text + " " + (m.file?.name || "")).toLowerCase().includes(search));
+      if (!current || !list.length) {
+        feed.append(el("p", !current ? "Выберите чат или найдите собеседника."
+          : search ? "Совпадений нет." : "Отправьте первое сообщение.", "empty"));
+      }
+      for (const m of list) {
+        const box = el("article", "", "msg" + (m.uid === uid ? " mine" : ""));
+        box.append(el("small", display(profile(m.uid))));
+        if (m.forward) box.append(el("div", "Пересланное сообщение", "quote"));
+        if (m.reply) box.append(el("div", m.reply.text, "quote"));
+        box.append(el("p", m.deleted ? "Сообщение удалено" : m.text));
+        if (m.file && !m.deleted) {
+          const f = m.file;
+          const a = el("a", f.name);
+          a.download = f.name;
+          box.append(a);
+          fileURL(f.path).then(url => {
+            a.href = url;
+            if (["image", "video", "audio"].includes(f.kind)) {
+              const view = el(f.kind === "image" ? "img" : f.kind);
+              if (f.kind === "image") view.alt = f.name;
+              else { view.controls = true; view.preload = "none"; }
+              view.src = url; a.before(view);
+            }
+          }).catch(() => a.textContent = "Не удалось загрузить " + f.name);
+        }
+        const reactions = Object.values(m.reactions || {});
+        if (reactions.length) box.append(el("small", reactions.join(" ")));
+        const foot = el("footer");
+        const ticks = m.uid === uid ? c && !c.saved && c.read?.[other(c)] >= m.at ? " ✓✓" : " ✓" : "";
+        foot.append(el("small", clock(m.at) + (m.edited ? " · изм." : "") + ticks));
+        if (!m.deleted) foot.append(button("•••", () => messageMenu(m)));
+        box.append(foot); feed.append(box);
+      }
+      if (nearBottom) feed.scrollTop = feed.scrollHeight;
+    }
+
+    function draftInfo() {
+      const labels = [];
+      if (editing) labels.push("Редактирование");
+      if (reply) labels.push("Ответ на сообщение");
+      if (attachment) labels.push(attachment.name);
+      $("draft-info").hidden = !labels.length;
+      $("draft-info").replaceChildren(el("span", labels.join(" · ") + "  "));
+      if (labels.length) $("draft-info").append(button("Отменить", () => {
+        if (editing) $("text").value = "";
+        reply = editing = ""; attachment = null; draftInfo();
+      }, "link"));
+    }
+
+    function messageMenu(m) {
+      const chat = current;
+      const action = async (mode, args = {}) => {
+        await api("message", { mode, chat, id: m.id, ...args });
+        $("dialog").close();
+      };
+      const items = [
+        button("Ответить", () => {
+          editing = ""; reply = m.id; draftInfo(); $("dialog").close(); $("text").focus();
+        }),
+        button(activeChat()?.pin === m.id ? "Открепить" : "Закрепить", () => action("pin")),
+        button("Переслать", () => findPerson(p => forwardTo(m, chat, p.uid))),
+        button("В избранное", () => forwardTo(m, chat, uid))
+      ];
+      const emoji = el("div", "", "row");
+      ["👍","❤️","🔥","🎉","👀"].forEach(v => emoji.append(button(v, () => action("react", { emoji: v }))));
+      if (m.uid === uid) items.push(
+        button("Редактировать", () => {
+          reply = ""; editing = m.id; $("text").value = m.text;
+          draftInfo(); $("dialog").close(); $("text").focus();
+        }),
+        button("Удалить", () => { if (confirm("Удалить сообщение?")) return action("delete"); })
+      );
+      modal("Сообщение", emoji, ...items);
+    }
+
+    async function upload(file, chat) {
+      if (file.size > 25 * 1024 * 1024) throw Error("Максимальный размер файла — 25 МБ.");
+      const path = "uploads/" + chat + "/" + uid + "/" + crypto.randomUUID();
+      await uploadBytes(ref(client().storage, path), file, { contentType: file.type || "application/octet-stream" });
+      const type = file.type.split("/")[0];
+      return { path, name: file.name, kind: ["image","video","audio"].includes(type) ? type : "file" };
+    }
+
+    async function forwardTo(m, source, target) {
+      const { id } = await api("openChat", { target });
+      let file = null;
+      if (m.file) {
+        const blob = await getBlob(ref(client().storage, m.file.path));
+        file = await upload(new File([blob], m.file.name, { type: blob.type }), id);
+      }
+      await api("message", { mode: "send", chat: id, text: m.text, file,
+        forward: { chat: source, id: m.id } });
+      $("dialog").close(); tell("Сообщение сохранено в переписке.");
+    }
+
+    $("attach").onclick = () => { if (!editing) $("file").click(); };
+    $("file").onchange = () => {
+      const selected = $("file").files[0];
+      if (selected) attachment = selected;
+      $("file").value = ""; draftInfo();
+    };
+
+    $("text").oninput = () => {
+      if (!current || Date.now() - typingAt < 3500) return;
+      typingAt = Date.now();
+      api("message", { mode: "typing", chat: current }).catch(() => {});
+    };
+    $("text").onkeydown = e => {
+      if (e.key === "Enter" && !e.shiftKey && !e.isComposing) {
+        e.preventDefault(); $("compose").requestSubmit();
+      }
+    };
+
+    $("compose").onsubmit = async e => {
+      e.preventDefault();
+      if (sending || !current) return;
+      const text = $("text").value.trim(), chat = current, version = generation;
+      if (!text && !attachment) return;
+      sending = true;
+      const send = $("compose").querySelector("button.primary");
+      send.disabled = true;
+      try {
+        if (editing) await api("message", { mode: "edit", chat, id: editing, text });
+        else {
+          const file = attachment ? await upload(attachment, chat) : null;
+          if (version !== generation) return;
+          await api("message", { mode: "send", chat, text, reply, file });
+        }
+        if (current === chat && version === generation) {
+          $("text").value = ""; reply = editing = ""; attachment = null; draftInfo();
+          $("feed").scrollTop = $("feed").scrollHeight;
+        }
+      } catch (err) { showError(err); }
+      finally { sending = false; send.disabled = false; }
+    };
+
+    $("voice").onclick = async () => {
+      try {
+        if (recording?.state === "recording") { recording.stop(); return; }
+        if (!navigator.mediaDevices || !window.MediaRecorder) {
+          throw Error("Для записи нужен HTTPS и браузер с доступом к микрофону.");
+        }
+        const chat = current, version = generation;
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        if (chat !== current || version !== generation) { stream.getTracks().forEach(t => t.stop()); return; }
+        recordingStream = stream;
+        const rec = new MediaRecorder(stream), chunks = [];
+        recording = rec;
+        rec.ondataavailable = e => { if (e.data.size) chunks.push(e.data); };
+        rec.onstop = () => {
+          stream.getTracks().forEach(t => t.stop());
+          if (chat === current && version === generation) {
+            const ext = rec.mimeType.includes("mp4") ? "m4a" : rec.mimeType.includes("ogg") ? "ogg" : "webm";
+            attachment = new File(chunks, "Голосовое." + ext, { type: rec.mimeType });
+            draftInfo();
+          }
+          recording = recordingStream = null; $("voice").textContent = "🎙";
+        };
+        rec.start(); $("voice").textContent = "■";
+      } catch (err) {
+        recordingStream?.getTracks().forEach(t => t.stop());
+        showError(err);
+      }
+    };
+
+    async function findProfiles(value) {
+      const term = value.trim().replace(/^@/, "").toLowerCase();
+      if (/^[a-f0-9-]{36}$/.test(term)) {
+        const d = await getDoc(doc(client().db, "profiles", term));
+        return d.exists() ? [d.data()] : [];
+      }
+      if (!/^[a-z0-9_]{1,24}$/.test(term)) return [];
+      const handles = await rows("usernames", orderBy(documentId()),
+        startAt(term), endAt(term + "\uf8ff"), limit(30));
+      return Promise.all([...new Set(handles.map(h => h.uid))].map(async id =>
+        (await getDoc(doc(client().db, "profiles", id))).data()));
+    }
+
+    function findPerson(choose = showProfile) {
+      const [label, control] = input("Логин, дополнительное имя или ID");
+      const result = el("div", "", "stack");
+      const run = button("Найти", async () => {
+        const users = (await findProfiles(control.value)).filter(Boolean);
+        result.replaceChildren(...users.map(p => button(display(p) + " · @" + p.login, () => choose(p))));
+        if (!users.length) result.append(el("small", "Пользователь не найден."));
+      }, "primary");
+      control.onkeydown = e => { if (e.key === "Enter") run.click(); };
+      modal("Поиск пользователей", label, run, result);
+      control.focus();
+    }
+
+    function showProfile(p) {
+      const tools = el("div", "", "row");
+      if (p.uid !== uid) {
+        const rel = contacts.find(c => c.members.includes(p.uid));
+        const change = async mode => {
+          await api("contact", { mode, target: p.uid }); $("dialog").close(); tell("Контакты обновлены.");
+        };
+        tools.append(button("Написать", async () => openChat((await api("openChat", { target: p.uid })).id), "primary"));
+        if (rel?.blocked.includes(uid)) tools.append(button("Разблокировать", () => change("unblock")));
+        else {
+          if (rel?.state === "pending" && rel.from === p.uid) {
+            tools.append(button("Принять", () => change("accept")), button("Отклонить", () => change("decline")));
+          } else if (rel?.state === "accepted" || rel?.state === "pending") {
+            tools.append(button("Убрать из контактов", () => change("remove")));
+          } else tools.append(button("В контакты", () => change("request")));
+          tools.append(button("Заблокировать", () => change("block")));
+        }
+      }
+      modal(display(p), avatar(p), el("p", "@" + p.login + " · " + presence(p)),
+        el("p", (p.aliases || []).map(a => "@" + a).join("  ")),
+        el("p", p.number ? "№ " + p.number + " · " + p.style : ""),
+        el("p", p.bio || ""), el("small", "ID " + p.uid),
+        el("small", "Регистрация " + date(p.created)), tools,
+        button("Подарки пользователя", () => shop("owned", p.uid)));
+    }
+
+    function contactList() {
+      const items = contacts.filter(r => r.state !== "none" || r.blocked.includes(uid)).map(r => {
+        const p = profile(other(r));
+        const state = r.blocked.includes(uid) ? "заблокирован" : r.state === "accepted" ? "в контактах"
+          : r.from === uid ? "исходящая заявка" : "входящая заявка";
+        return button(display(p) + " · " + state, () => showProfile(p));
+      });
+      modal("Контакты", button("Найти человека", () => findPerson(), "primary"),
+        ...(items.length ? items : [el("small", "Список контактов пуст.")]));
+    }
+
+    async function notifications() {
+      modal("Уведомления", ...(notices.length ? notices.map(n =>
+        button((n.seen ? "" : "● ") + n.message + " · " + date(n.at), async () => {
+          await api("seen", { id: n.id });
+          if (n.kind === "message") return openChat(n.object);
+          if (n.kind === "contact") return contactList();
+          if (["gift","upgrade"].includes(n.kind)) return shop("owned");
+          $("dialog").close();
+        })) : [el("small", "Уведомлений пока нет.")]));
+    }
+
+    async function shop(tab = "catalog", owner = uid) {
+      const catalog = await rows("giftVariants");
+      const items = new Map(catalog.map(x => [x.id, x]));
+      const entries = tab === "catalog" ? catalog : tab === "market"
+        ? await rows("market") : await rows("gifts", where("owner", "==", owner));
+      const nav = el("div", "", "row");
+      [["Каталог","catalog"],["Мои подарки","owned"],["Маркет","market"]].forEach(([t,k]) =>
+        nav.append(button(t, () => shop(k), tab === k ? "primary" : "")));
+      const [label, filter] = input("Поиск по названию или редкости");
+      const grid = el("div", "", "stack");
+      function render() {
+        grid.replaceChildren();
+        for (const g of entries) {
+          const item = tab === "catalog" ? g : items.get(g.item);
+          if (!item || !(item.name + " " + item.rarity).toLowerCase().includes(filter.value.toLowerCase())) continue;
+          const level = g.level || 0;
+          const card = el("article", "", "card"), img = el("img", "", "gift-art");
+          img.src = item.images?.[level] || item.image; img.alt = item.name;
+          const price = tab === "catalog" && role === "Owner" ? 0 : tab === "market" ? g.price : item.price;
+          card.append(img, el("b", item.name), el("small", item.rarity + " · " + levels[level]),
+            el("p", item.description || ""));
+          const execute = async (mode, args) => {
+            await api("gift", { mode, id: g.id, ...args });
+            tell("Готово."); await shop(tab, owner);
+          };
+          if (tab === "catalog") {
+            card.append(button("Подарить · " + price + " SG", () => {
+              const buy = async p => {
+                if (!confirm("Подарить «" + item.name + "» пользователю @" + p.login + " за " + price + " SG?")) return;
+                await execute("order", { item: item.id, target: p.uid, price });
+              };
+              modal("Получатель", button("Себе", () => buy(profile(uid))),
+                button("Выбрать пользователя", () => findPerson(buy)));
+            }, "primary"));
+          } else if (tab === "market") {
+            card.append(button(g.owner === uid ? "Снять с продажи" : "Купить · " + price + " SG", async () => {
+              if (g.owner === uid) return execute("unlist", {});
+              if (confirm("Купить за " + price + " SG?")) await execute("buy", { price, version: g.version });
+            }, "primary"));
+          } else if (g.owner === uid) {
+            if (g.listed) card.append(button("Снять с продажи", () => execute("unlist", {})));
+            else {
+              if (level < 4) {
+                const cost = role === "Owner" ? 0 : item.costs[level];
+                card.append(button("Улучшить до " + levels[level+1] + " · " + cost + " SG", async () => {
+                  if (confirm("Подтвердить улучшение за " + cost + " SG?")) await execute("upgrade", { level, price: cost });
+                }));
+              }
+              card.append(button("Передать", () => findPerson(async p => {
+                if (confirm("Передать подарок @" + p.login + "?")) await execute("transfer", { target: p.uid });
+              })), button("Выставить на продажу", async () => {
+                const value = prompt("Цена в монетах SG");
+                if (value !== null) await execute("list", { price: Number(value) });
+              }));
+            }
+          }
+          if (tab !== "catalog") card.append(button("История", async () => {
+            const history = await rows("gifts/" + g.id + "/history", orderBy("at", "desc"));
+            modal(item.name, ...history.map(h => el("p", h.action + " · " + levels[h.level] + " · " + date(h.at))));
+          }, "link"));
+          grid.append(card);
+        }
+        if (!grid.childElementCount) grid.append(el("small", "Пока ничего нет."));
+      }
+      filter.oninput = render; render();
+      modal(tab === "market" ? "Маркет" : "Подарки", nav, el("small", "Баланс: " + balance + " SG"), label, grid);
+    }
+
+    function accounts() {
+      const name = localStorage.getItem("sg.name." + (1 - slot));
+      modal("Аккаунты", el("p", "Текущий аккаунт: @" + profile(uid).login),
+        button(clients[1 - slot].auth.currentUser ? "Переключиться на @" + (name || "аккаунт")
+          : "Добавить второй аккаунт", switchAccount, "primary"),
+        button("Выйти из текущего аккаунта", async () => {
+          await api("session", { mode: "logout", target: sid });
+          $("dialog").close(); await signOut(client().auth);
+        }));
+    }
+
+    function settings() {
+      const p = profile(uid);
+      const [a, first] = input("Имя", p.first);
+      const [b, last] = input("Фамилия", p.last || "");
+      const [c, bio] = input("О себе", p.bio || "");
+      const [d, picture] = input("Новая аватарка", "", "file");
+      picture.accept = "image/jpeg,image/png,image/webp,image/gif";
+      function checkbox(title, checked) {
+        const wrap = el("label", "", "check"), ctl = el("input"); ctl.type = "checkbox";
+        ctl.checked = !!checked; wrap.append(ctl, document.createTextNode(title)); return [wrap, ctl];
+      }
+      const [v, visible] = checkbox("Показывать статус онлайн", p.visible);
+      const [n, alerts] = checkbox("Показывать уведомления", user.alerts);
+      const [r, requests] = checkbox("Принимать заявки в контакты", user.requests);
+      modal("Настройки", a, b, c, d, v, n, r, button("Сохранить", async () => {
+        let path = p.avatar || "";
+        if (picture.files[0]) {
+          const file = picture.files[0];
+          if (file.size > 5 * 1024 * 1024) throw Error("Аватарка должна быть меньше 5 МБ.");
+          path = "avatars/" + uid + "/" + crypto.randomUUID();
+          await uploadBytes(ref(client().storage, path), file);
+        }
+        await api("profile", { first: first.value, last: last.value, bio: bio.value,
+          avatar: path, decoration: p.decoration || "", visible: visible.checked,
+          alerts: alerts.checked, requests: requests.checked, compact: !!user.compact });
+        $("dialog").close(); tell("Профиль сохранён.");
+      }, "primary"), button("Сменить пароль", () => {
+        const [x, old] = input("Текущий пароль", "", "password");
+        const [y, pass] = input("Новый пароль, минимум 10 символов", "", "password");
+        modal("Смена пароля", x, y, button("Сохранить", async () => {
+          await api("session", { mode: "password", old: old.value, pass: pass.value });
+          $("dialog").close(); tell("Пароль изменён.");
+        }, "primary"));
+      }), button("Активные сессии", () => {
+        modal("Сессии", ...Object.entries(user.sessions || {}).map(([id, info]) =>
+          id === sid ? el("p", info.device + " · текущая сессия")
+          : button(info.device + " · " + date(info.at) + " · Завершить", async () => {
+            await api("session", { mode: "logout", target: id }); $("dialog").close();
+          })));
+      }), button("История баланса", async () => {
+        const history = await rows("transactions", where("uid", "==", uid));
+        history.sort((a,b) => b.at-a.at);
+        modal("Баланс · " + balance + " SG", ...(history.length
+          ? history.map(h => el("p", h.kind + " · " + h.amount + " SG · " + date(h.at)))
+          : [el("small", "Операций пока нет.")]));
+      }));
+    }
+
+    async function adminPanel() {
+      if (!["Admin","Owner"].includes(role)) return;
+      modal("Управление", button("Найти пользователя", () => findPerson(p => {
+        const [why, reason] = input("Причина изменения");
+        const run = async (mode, args) => {
+          if (!reason.value.trim()) throw Error("Укажите причину изменения.");
+          await api("administer", { mode, target: p.uid, reason: reason.value, ...args });
+          $("dialog").close(); tell("Изменение сохранено в журнале.");
+        };
+        const items = [
+          el("p", "@" + p.login + " · " + p.uid), why,
+          button(p.verified ? "Снять галочку" : "Выдать галочку",
+            () => run("verification", { enable: !p.verified })),
+          button("Выдать или изменить номер", async () => {
+            const value = prompt("Номер из цифр", p.number || "");
+            if (value !== null) await run("numbers", { action: "assign", value, style: "Синий" });
+          }),
+          button("Убрать номер", () => run("numbers", { action: "remove", value: p.number })),
+          button("Выдать юзернейм", async () => {
+            const value = prompt("Дополнительный юзернейм");
+            if (value) await run("usernames", { action: "assign", value });
+          }),
+          button("Убрать юзернейм", async () => {
+            const value = prompt("Какой юзернейм убрать?", p.aliases?.[0] || "");
+            if (value) await run("usernames", { action: "remove", value });
+          }),
+          button("Изменить баланс", async () => {
+            const value = prompt("Сумма в SG. Для списания укажите отрицательное число.");
+            if (value !== null) await run("currency", { amount: Number(value) });
+          }),
+          button("Заблокировать", () => run("users", { enable: true })),
+          button("Разблокировать", () => run("users", { enable: false }))
+        ];
+        if (role === "Owner" && p.role !== "Owner") items.push(
+          button(p.role === "Admin" ? "Снять права администратора" : "Назначить администратором",
+            () => run("roles", { role: p.role === "Admin" ? "User" : "Admin",
+              scopes: p.role === "Admin" ? [] : ["users","usernames","numbers","verification","gifts","market"] }))
+        );
+        modal("Управление аккаунтом", ...items);
+      }), "primary"), button("Журнал действий", async () => {
+        const log = await rows("adminLogs", orderBy("at","desc"), limit(100));
+        modal("Журнал действий", ...log.map(x =>
+          el("p", date(x.at) + " · " + x.action + " · " + x.detail + " · " + x.target)));
+      }));
+    }
+
+    await Promise.all(clients.map(c => c.auth.authStateReady()));
+    if (!clients[slot].auth.currentUser && clients[1-slot].auth.currentUser) slot = 1-slot;
+    await activate();
+    clients.forEach((c, i) => onAuthStateChanged(c.auth, u => {
+      if (i === slot && !authBusy && (u?.uid || "") !== uid) activate().catch(showError);
+    }));
+  </script>
+</body>
+</html>
