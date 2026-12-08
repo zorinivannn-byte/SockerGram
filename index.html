@@ -1,0 +1,1292 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#17212b">
+  <title>SockerGram</title>
+  <link rel="icon" href="https://cdn.simpleicons.org/telegram/3390EC">
+
+  <!--
+    СОХРАНИ КАК index.html И ОТКРОЙ ЧЕРЕЗ HTTP ИЛИ HTTPS.
+
+    1. В Firebase Authentication включи Email/Password.
+    2. В Firebase Realtime Database добавь правила из блока firebase-rules
+       в конце файла. Если база используется другими приложениями,
+       объедини правила с действующими.
+    3. Старые профили могут выбрать @username через «Настройки».
+       В этой версии имя можно менять, а занятый @username закрепляется за аккаунтом.
+       В старых чатах должны присутствовать creator, peer и members, как в предыдущих правилах.
+
+    ПОДАРКИ
+    Интерфейс показывает каталог, подтверждение отправки, баланс и коллекцию.
+    Отправка вызывает Firebase Callable Function sendGift в us-central1.
+    HTML нельзя использовать для доверенного списания звёзд. До развёртывания
+    функции отправка покажет ошибку, а баланс и подарки будут доступны для чтения.
+
+    Вход функции: { recipientUid, giftId, requestId, note }.
+    Используй senderUid из context.auth, цену из серверного каталога и Admin SDK.
+    Идентификаторы и цены: bear=15, heart=25, cigarette=200,
+    hockey-mask=1000, resistance-dog=10000.
+    Сервер должен проверить получателя, ограничить note 160 символами,
+    атомарно списать баланс и записать подарок. Повторный requestId одного
+    отправителя должен вернуть результат той же операции.
+    Путь баланса: wallets/{uid}/balance.
+    Путь подарка: receivedGifts/{recipientUid}/{giftRecordId}.
+    Формат подарка: { giftId, senderUid, senderName, note, createdAt }.
+    Звёзды SockerGram — внутренний баланс Firebase.
+
+    АССЕТЫ
+    В сообщении файлы ассетов не отобразились. Каталог использует внешние
+    изображения из списка GIFTS. Для замены достаточно поменять поля image.
+  -->
+
+  <style>
+    :root {
+      font: 15px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif;
+      color-scheme: dark;
+      --panel: #17212b;
+      --deep: #0e1621;
+      --surface: #202b36;
+      --hover: #243442;
+      --selected: #2b5278;
+      --text: #f3f7fa;
+      --muted: #a1b2c1;
+      --line: #344454;
+      --accent: #69bdf7;
+      --button: #2379b5;
+      --bubble: #294e70;
+      --gold: #ffcd65;
+      --error: #ffa7ae;
+    }
+
+    :root[data-theme="light"] {
+      color-scheme: light;
+      --panel: #fff;
+      --deep: #dae8ed;
+      --surface: #eff5f9;
+      --hover: #e4eef5;
+      --selected: #d3eafb;
+      --text: #182832;
+      --muted: #4d687c;
+      --line: #cbdbe5;
+      --accent: #086798;
+      --button: #156fa8;
+      --bubble: #d8eefc;
+      --gold: #8a5700;
+      --error: #a02536;
+    }
+
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    body { margin: 0; background: var(--deep); color: var(--text); }
+    h1, h2, h3, p { margin: 0; }
+    h1 { font-size: 24px; }
+    h2 { font-size: 18px; }
+    button, input, textarea { font: inherit; }
+    button { cursor: pointer; }
+    button:disabled { opacity: .55; cursor: default; }
+    button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 3px;
+    }
+
+    button, input, textarea { border: 0; }
+    input, textarea {
+      width: 100%;
+      min-width: 0;
+      padding: 11px 13px;
+      border-radius: 10px;
+      color: var(--text);
+      background: var(--surface);
+    }
+
+    input::placeholder, textarea::placeholder { color: var(--muted); }
+    textarea { resize: vertical; min-height: 76px; }
+    label { display: grid; gap: 6px; }
+    a { color: var(--accent); }
+    .muted { color: var(--muted); }
+    .status { color: var(--muted); overflow-wrap: anywhere; }
+    .status[data-error="true"] { color: var(--error); }
+    .stack { display: grid; gap: 12px; }
+    .row { display: flex; align-items: center; gap: 10px; }
+    .between { justify-content: space-between; }
+    .grow { flex: 1; min-width: 0; }
+    .truncate { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+    .primary, .secondary, .icon {
+      border-radius: 10px;
+      padding: 10px 14px;
+      color: var(--text);
+      background: transparent;
+    }
+    .primary { background: var(--button); color: white; font-weight: 650; }
+    .secondary { background: var(--surface); }
+    .secondary:hover, .icon:hover { background: var(--hover); }
+    .icon { min-width: 42px; min-height: 42px; padding: 7px; font-size: 21px; }
+
+    .auth {
+      max-width: 420px;
+      margin: max(24px, 8dvh) auto;
+      padding: 28px;
+      background: var(--panel);
+      border-radius: 20px;
+    }
+    .brand { margin-bottom: 20px; }
+    .brand img { width: 38px; height: 38px; }
+    .auth-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+
+    .shell {
+      display: grid;
+      grid-template-columns: minmax(270px, 350px) minmax(0, 1fr);
+      height: 100dvh;
+    }
+    .sidebar, .room { min-height: 0; min-width: 0; display: flex; flex-direction: column; }
+    .sidebar { background: var(--panel); border-right: 1px solid var(--line); }
+    .topbar { background: var(--panel); min-height: 64px; padding: 8px 14px; }
+    .sidebar .topbar { border-bottom: 1px solid var(--line); }
+    .sidebar-search { padding: 10px 14px; }
+    .chat-list, .history { overflow: auto; }
+    .chat-list { flex: 1; }
+    .sidebar-note { padding: 16px; }
+    .chat-item {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      width: 100%;
+      min-height: 70px;
+      padding: 10px 14px;
+      text-align: left;
+      color: var(--text);
+      background: transparent;
+    }
+    .chat-item:hover { background: var(--hover); }
+    .chat-item[aria-current="true"] { background: var(--selected); }
+    .chat-item small { display: block; }
+    .avatar {
+      display: grid;
+      place-items: center;
+      flex: 0 0 auto;
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      background: var(--avatar, #467ec2);
+      color: white;
+      font-size: 17px;
+      font-weight: 700;
+    }
+    .avatar.large { width: 64px; height: 64px; font-size: 23px; }
+
+    .room { background: var(--deep); }
+    .empty {
+      margin: auto;
+      padding: 18px;
+      text-align: center;
+      color: var(--muted);
+    }
+    .history { flex: 1; padding: 18px clamp(12px, 4vw, 64px); }
+    .day {
+      width: fit-content;
+      margin: 12px auto;
+      padding: 4px 10px;
+      background: var(--surface);
+      color: var(--muted);
+      border-radius: 999px;
+      font-size: 12px;
+    }
+    .message {
+      width: fit-content;
+      max-width: min(82%, 640px);
+      margin: 0 auto 7px 0;
+      padding: 8px 11px 6px;
+      border-radius: 14px 14px 14px 4px;
+      background: var(--panel);
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+    .message.mine {
+      margin-right: 0;
+      margin-left: auto;
+      background: var(--bubble);
+      border-radius: 14px 14px 4px 14px;
+    }
+    .message time { display: block; margin-top: 3px; text-align: right; color: var(--muted); font-size: 11px; }
+    .composer {
+      background: var(--panel);
+      padding: 9px 12px max(9px, env(safe-area-inset-bottom));
+    }
+    .composer-error { padding: 6px 12px; }
+    .mobile { display: none; }
+
+    dialog {
+      width: min(520px, calc(100vw - 24px));
+      max-height: min(86dvh, 760px);
+      padding: 0;
+      color: var(--text);
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      overflow: auto;
+    }
+    dialog::backdrop { background: #050b133d; }
+    .dialog-head { position: sticky; top: 0; z-index: 1; background: var(--panel); padding: 10px 14px; }
+    .dialog-body { padding: 10px 16px 18px; }
+    .drawer {
+      position: fixed;
+      inset: 0 auto 0 0;
+      margin: 0;
+      width: min(330px, calc(100vw - 46px));
+      height: 100dvh;
+      max-height: none;
+      border: 0;
+      border-right: 1px solid var(--line);
+      border-radius: 0;
+    }
+    .drawer::backdrop { background: #040a127d; }
+    .drawer-profile {
+      display: grid;
+      gap: 8px;
+      padding: 16px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--line);
+    }
+    .drawer nav { display: grid; gap: 3px; padding: 10px 8px; }
+    .menu-option {
+      display: grid;
+      grid-template-columns: 28px minmax(0, 1fr);
+      align-items: center;
+      gap: 9px;
+      width: 100%;
+      padding: 12px;
+      border-radius: 9px;
+      background: transparent;
+      color: var(--text);
+      text-align: left;
+    }
+    .menu-option:hover { background: var(--hover); }
+    .menu-option span:first-child { color: var(--accent); font-size: 17px; text-align: center; }
+
+    .tabs { display: flex; gap: 8px; }
+    .tabs button[aria-pressed="true"] { background: var(--selected); }
+    .wallet { color: var(--gold); font-weight: 700; }
+    .gift-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+    .gift-card {
+      display: grid;
+      justify-items: center;
+      align-content: start;
+      gap: 7px;
+      padding: 12px 5px;
+      min-width: 0;
+      border-radius: 13px;
+      text-align: center;
+      color: var(--text);
+      background: var(--surface);
+    }
+    button.gift-card:hover { background: var(--hover); }
+    .gift-card img { width: 60px; height: 60px; object-fit: contain; }
+    .gift-card span { overflow-wrap: anywhere; }
+    .gift-preview { text-align: center; }
+    .gift-preview img { width: 94px; height: 94px; object-fit: contain; }
+    .gift-received { padding: 10px; border-radius: 12px; background: var(--surface); }
+    .gift-received img { width: 44px; height: 44px; object-fit: contain; }
+    .gift-note { white-space: pre-wrap; overflow-wrap: anywhere; }
+
+    @media (max-width: 680px) {
+      .shell { grid-template-columns: minmax(0, 1fr); }
+      .shell:not(.chat-open) .room, .shell.chat-open .sidebar { display: none; }
+      .mobile { display: inline-block; }
+      .auth { margin: 24px 12px; padding: 20px; }
+      dialog:not(.drawer) {
+        width: 100%;
+        margin: auto 0 0;
+        border-radius: 18px 18px 0 0;
+      }
+      .dialog-body { padding-bottom: max(18px, env(safe-area-inset-bottom)); }
+    }
+  </style>
+</head>
+
+<body>
+  <main id="authView" class="auth">
+    <div class="row brand">
+      <img src="https://cdn.simpleicons.org/telegram/3390EC" alt="">
+      <h1>SockerGram</h1>
+    </div>
+    <form id="authForm" class="stack">
+      <label>Электронная почта
+        <input id="email" type="email" autocomplete="email" required>
+      </label>
+      <label>Пароль
+        <input id="password" type="password" minlength="6" autocomplete="current-password" required>
+      </label>
+      <div class="auth-actions">
+        <button class="primary" type="submit" value="login">Войти</button>
+        <button class="secondary" type="submit" value="register">Создать аккаунт</button>
+      </div>
+      <p id="authStatus" class="status" role="status" hidden></p>
+    </form>
+  </main>
+
+  <main id="shell" class="shell" hidden>
+    <aside class="sidebar" aria-label="Список чатов">
+      <header class="row topbar">
+        <button id="menuButton" class="icon" aria-label="Открыть меню">☰</button>
+        <h2 class="grow">SockerGram</h2>
+        <button id="newChatButton" class="icon" aria-label="Новый чат" title="Новый чат">＋</button>
+      </header>
+      <div class="sidebar-search">
+        <input id="search" type="search" aria-label="Поиск по чатам" placeholder="Поиск по чатам">
+      </div>
+      <div id="chatList" class="chat-list"></div>
+      <p id="listStatus" class="sidebar-note status" role="status" hidden></p>
+    </aside>
+
+    <section class="room" aria-label="Переписка">
+      <p id="emptyRoom" class="empty">Выбери чат или найди пользователя по @username.</p>
+      <header id="roomHeader" class="row topbar" hidden>
+        <button id="backButton" class="icon mobile" aria-label="Назад к чатам">←</button>
+        <div id="roomAvatar" class="avatar" aria-hidden="true"></div>
+        <div class="grow">
+          <h2 id="roomName" class="truncate"></h2>
+          <p id="roomUsername" class="muted truncate"></p>
+        </div>
+        <button id="roomGiftButton" class="icon" aria-label="Отправить подарок" title="Отправить подарок">🎁</button>
+      </header>
+      <div id="history" class="history" role="log" aria-label="Сообщения" hidden></div>
+      <p id="messageStatus" class="status composer-error" role="status" hidden></p>
+      <form id="messageForm" class="composer row" hidden>
+        <input id="messageInput" maxlength="4000" aria-label="Сообщение" placeholder="Сообщение" required>
+        <button class="primary" type="submit">Отправить</button>
+      </form>
+    </section>
+  </main>
+
+  <dialog id="drawer" class="drawer" aria-label="Меню SockerGram">
+    <div class="drawer-profile">
+      <div class="row between">
+        <div id="menuAvatar" class="avatar large" aria-hidden="true"></div>
+        <button class="icon" data-close aria-label="Закрыть меню">×</button>
+      </div>
+      <strong id="menuName" class="truncate"></strong>
+      <p id="menuUsername" class="muted truncate"></p>
+    </div>
+    <nav aria-label="Основное меню">
+      <button class="menu-option" id="menuProfile"><span aria-hidden="true">●</span><span>Мой профиль</span></button>
+      <button class="menu-option" id="menuChats"><span aria-hidden="true">▤</span><span>Чаты</span></button>
+      <button class="menu-option" id="menuNewChat"><span aria-hidden="true">＋</span><span>Новый чат</span></button>
+      <button class="menu-option" id="menuGifts"><span aria-hidden="true">🎁</span><span>Мои подарки</span></button>
+      <button class="menu-option" id="menuWallet"><span aria-hidden="true">★</span><span>Мои звёзды</span></button>
+      <button class="menu-option" id="menuSettings"><span aria-hidden="true">⚙</span><span>Настройки</span></button>
+      <button class="menu-option" id="themeButton"><span aria-hidden="true">◐</span><span id="themeLabel"></span></button>
+      <button class="menu-option" id="logoutButton"><span aria-hidden="true">↪</span><span>Выйти</span></button>
+    </nav>
+  </dialog>
+
+  <dialog id="profileDialog" aria-labelledby="profileHeading">
+    <header class="row between dialog-head">
+      <h2 id="profileHeading">Мой профиль</h2>
+      <button class="icon" data-close aria-label="Закрыть">×</button>
+    </header>
+    <div class="dialog-body">
+      <form id="profileForm" class="stack">
+        <label>Имя
+          <input id="profileName" maxlength="48" autocomplete="nickname" required>
+        </label>
+        <label>Имя пользователя
+          <input id="profileUsername" maxlength="33" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="@username" required>
+        </label>
+        <p id="usernameHint" class="muted"></p>
+        <div class="row">
+          <button class="primary" type="submit">Сохранить</button>
+          <button class="secondary" id="copyHandle" type="button" hidden>Копировать @username</button>
+        </div>
+        <p id="profileStatus" class="status" role="status" hidden></p>
+      </form>
+    </div>
+  </dialog>
+
+  <dialog id="lookupDialog" aria-labelledby="lookupHeading">
+    <header class="row between dialog-head">
+      <h2 id="lookupHeading">Новый чат</h2>
+      <button class="icon" data-close aria-label="Закрыть">×</button>
+    </header>
+    <div class="dialog-body">
+      <form id="lookupForm" class="stack">
+        <label>Имя пользователя
+          <input id="lookupInput" maxlength="33" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="@username" required>
+        </label>
+        <button class="primary" type="submit">Найти</button>
+        <p id="lookupStatus" class="status" role="status" hidden></p>
+      </form>
+      <section id="lookupResult" class="stack" style="margin-top: 14px" hidden>
+        <div class="row">
+          <div id="foundAvatar" class="avatar" aria-hidden="true"></div>
+          <div class="grow">
+            <strong id="foundName"></strong>
+            <p id="foundUsername" class="muted"></p>
+          </div>
+        </div>
+        <button id="startChat" class="primary">Открыть чат</button>
+      </section>
+    </div>
+  </dialog>
+
+  <dialog id="giftDialog" aria-labelledby="giftHeading">
+    <header class="row between dialog-head">
+      <h2 id="giftHeading">Подарки</h2>
+      <button class="icon" data-close aria-label="Закрыть">×</button>
+    </header>
+    <div class="dialog-body stack">
+      <div class="row between">
+        <p id="giftRecipient" class="muted"></p>
+        <p id="balance" class="wallet"></p>
+      </div>
+      <div class="tabs" aria-label="Разделы подарков">
+        <button class="secondary" data-gift-tab="catalog" aria-pressed="true">Каталог</button>
+        <button class="secondary" data-gift-tab="collection" aria-pressed="false">Полученные</button>
+      </div>
+      <p id="giftStatus" class="status" role="status" hidden></p>
+      <div id="giftContent"></div>
+      <form id="giftForm" class="stack" hidden>
+        <div class="gift-preview">
+          <img id="giftPreviewImage" alt="">
+          <h3 id="giftPreviewName"></h3>
+          <a id="giftSource" target="_blank" rel="noopener noreferrer" hidden>Посмотреть оригинал</a>
+        </div>
+        <label>Сообщение к подарку
+          <textarea id="giftNote" maxlength="160" placeholder="Можно оставить пустым"></textarea>
+        </label>
+        <div class="row between">
+          <button id="giftBack" class="secondary" type="button">Назад</button>
+          <button id="giftSend" class="primary" type="submit"></button>
+        </div>
+      </form>
+    </div>
+  </dialog>
+
+  <dialog id="walletDialog" aria-labelledby="walletHeading">
+    <header class="row between dialog-head">
+      <h2 id="walletHeading">Мои звёзды</h2>
+      <button class="icon" data-close aria-label="Закрыть">×</button>
+    </header>
+    <div class="dialog-body stack">
+      <p id="walletBalance" class="wallet"></p>
+      <button id="walletCatalog" class="secondary">Открыть каталог подарков</button>
+    </div>
+  </dialog>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js";
+    import {
+      getAuth, onAuthStateChanged, createUserWithEmailAndPassword,
+      signInWithEmailAndPassword, signOut
+    } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js";
+    import {
+      getDatabase, ref, get, set, update, onValue, push,
+      query, limitToLast, orderByKey, serverTimestamp
+    } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-database.js";
+    import {
+      getFunctions, httpsCallable
+    } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-functions.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyD8oSNtNo2_c64pWqm-2_RY9_dX4ONVpNI",
+      authDomain: "forunger-f26f8.firebaseapp.com",
+      databaseURL: "https://forunger-f26f8-default-rtdb.firebaseio.com",
+      projectId: "forunger-f26f8",
+      storageBucket: "forunger-f26f8.firebasestorage.app",
+      messagingSenderId: "899002141281",
+      appId: "1:899002141281:web:6b4af47a92f89c36c1b820",
+      measurementId: "G-TDT89N6B26"
+    };
+
+    const firebase = initializeApp(firebaseConfig);
+    const auth = getAuth(firebase);
+    const db = getDatabase(firebase);
+    const sendGift = httpsCallable(getFunctions(firebase, "us-central1"), "sendGift");
+    const byId = (id) => document.getElementById(id);
+
+    const emoji = "https://cdn.jsdelivr.net/gh/jdecked/twemoji@15.1.0/assets/svg/";
+    const GIFTS = [
+      { id: "bear", title: "Мишка", price: 15, image: `${emoji}1f9f8.svg` },
+      { id: "heart", title: "Сердечко", price: 25, image: `${emoji}2764.svg` },
+      { id: "cigarette", title: "Сигарета", price: 200, image: `${emoji}1f6ac.svg` },
+      {
+        id: "hockey-mask", title: "Хоккейная маска", price: 1000,
+        image: "https://api.iconify.design/mdi/hockey-mask.svg?color=%237ab8df"
+      },
+      {
+        id: "resistance-dog", title: "Резистон дог", price: 10000,
+        image: `${emoji}1f436.svg`, source: "https://t.me/nft/ResistanceDog-1"
+      }
+    ];
+
+    const number = new Intl.NumberFormat("ru-RU");
+    const time = new Intl.DateTimeFormat("ru-RU", { hour: "2-digit", minute: "2-digit" });
+    const date = new Intl.DateTimeFormat("ru-RU", { day: "numeric", month: "long" });
+    const usernamePattern = /^[a-z0-9_]{5,32}$/;
+    const colors = ["#467ec2", "#795bb2", "#288976", "#b2614d", "#987035", "#5667ad"];
+
+    let user = null;
+    let ownProfile = {};
+    let active = null;
+    let found = null;
+    let balance = 0;
+    let received = [];
+    let giftTab = "catalog";
+    let recipient = null;
+    let selectedGift = null;
+    let giftBusy = false;
+    let subscriptions = [];
+    let stopHistory;
+    let lookupVersion = 0;
+    const chats = new Map();
+    const chatWatches = new Map();
+    const peerProfiles = new Map();
+    const peerWatches = new Map();
+    const giftRequests = new Map();
+
+    function status(id, message = "", isError = false) {
+      const node = byId(id);
+      node.textContent = message;
+      node.hidden = !message;
+      node.dataset.error = String(isError);
+    }
+
+    function describeError(error) {
+      const messages = {
+        "auth/email-already-in-use": "Эта почта уже зарегистрирована.",
+        "auth/invalid-credential": "Проверь почту и пароль.",
+        "auth/weak-password": "В пароле должно быть хотя бы 6 символов.",
+        "auth/operation-not-allowed": "В Firebase Authentication нужно включить Email/Password.",
+        "auth/network-request-failed": "Проверь подключение к интернету.",
+        "permission_denied": "Firebase отклонила запись. Проверь опубликованные правила.",
+        "functions/not-found": "Сервис не нашёл функцию отправки или получателя.",
+        "functions/failed-precondition": "Недостаточно звёзд или подарок недоступен.",
+        "functions/unavailable": "Сервис подарков временно недоступен.",
+        "functions/internal": "Сервис подарков не подтвердил отправку. Проверь развёртывание sendGift."
+      };
+      return messages[String(error?.code).toLowerCase()] ?? "Не удалось выполнить действие.";
+    }
+
+    function showDialog(id) {
+      const target = byId(id);
+      if (target.open) return;
+      document.querySelector("dialog[open]")?.close();
+      target.showModal();
+    }
+
+    function bindForm(formId, errorId, action) {
+      const form = byId(formId);
+      form.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        if (form.dataset.busy === "true") return;
+        form.dataset.busy = "true";
+        const buttons = [...form.querySelectorAll("button[type=submit]")];
+        for (const button of buttons) button.disabled = true;
+        status(errorId);
+        try {
+          await action(event.submitter?.value);
+        } catch (error) {
+          status(errorId, describeError(error), true);
+        } finally {
+          for (const button of buttons) button.disabled = false;
+          form.dataset.busy = "false";
+        }
+      });
+    }
+
+    function avatar(node, name, uid = "") {
+      const initials = name.trim().split(/\s+/u).slice(0, 2).map((word) => [...word][0]).join("");
+      const sum = [...uid].reduce((total, character) => total + character.codePointAt(0), 0);
+      node.textContent = initials.toLocaleUpperCase("ru") || "?";
+      node.style.setProperty("--avatar", colors[sum % colors.length]);
+    }
+
+    function normalizeUsername(value) {
+      return value.trim().replace(/^@/, "").toLowerCase();
+    }
+
+    function profileFor(uid) {
+      return peerProfiles.get(uid) ?? {};
+    }
+
+    function watchPeer(uid) {
+      if (!uid || peerWatches.has(uid)) return;
+      const unsubscribe = onValue(ref(db, `publicProfiles/${uid}`), (snapshot) => {
+        peerProfiles.set(uid, snapshot.val() ?? {});
+        renderChats();
+        if (active?.peer === uid) renderRoomHeader();
+      });
+      peerWatches.set(uid, unsubscribe);
+    }
+
+    function renderOwnProfile() {
+      const name = ownProfile.name || "Мой профиль";
+      byId("menuName").textContent = name;
+      byId("menuUsername").textContent = ownProfile.username ? `@${ownProfile.username}` : "Выбрать @username";
+      avatar(byId("menuAvatar"), name, user?.uid);
+    }
+
+    function renderRoomHeader() {
+      if (!active) return;
+      const profile = profileFor(active.peer);
+      const name = profile.name || "Пользователь";
+      byId("roomName").textContent = name;
+      byId("roomUsername").textContent = profile.username ? `@${profile.username}` : "";
+      avatar(byId("roomAvatar"), name, active.peer);
+    }
+
+    function renderChats() {
+      const text = byId("search").value.trim().toLowerCase();
+      const fragment = document.createDocumentFragment();
+      const sorted = [...chats.values()].sort((a, b) => (b.updatedAt ?? 0) - (a.updatedAt ?? 0));
+
+      for (const chat of sorted) {
+        const profile = profileFor(chat.peer);
+        const name = profile.name || "Пользователь";
+        const handle = profile.username ? `@${profile.username}` : "";
+        if (!`${name} ${handle} ${chat.lastText ?? ""}`.toLowerCase().includes(text)) continue;
+
+        const button = document.createElement("button");
+        button.className = "chat-item";
+        button.setAttribute("aria-current", String(active?.id === chat.id));
+
+        const picture = document.createElement("div");
+        picture.className = "avatar";
+        picture.setAttribute("aria-hidden", "true");
+        avatar(picture, name, chat.peer);
+
+        const title = document.createElement("strong");
+        title.className = "truncate";
+        title.textContent = name;
+
+        const preview = document.createElement("small");
+        preview.className = "muted truncate";
+        preview.textContent = chat.lastText || handle || "Чат создан";
+
+        const copy = document.createElement("div");
+        copy.className = "grow";
+        copy.append(title, preview);
+        button.append(picture, copy);
+
+        if (typeof chat.updatedAt === "number") {
+          const stamp = document.createElement("small");
+          stamp.className = "muted";
+          stamp.textContent = time.format(chat.updatedAt);
+          button.append(stamp);
+        }
+
+        button.addEventListener("click", () => openChat(chat));
+        fragment.append(button);
+      }
+
+      if (!fragment.childNodes.length && text) {
+        const note = document.createElement("p");
+        note.className = "sidebar-note muted";
+        note.textContent = "Чаты не найдены.";
+        fragment.append(note);
+      }
+      byId("chatList").replaceChildren(fragment);
+    }
+
+    function syncInbox(snapshot) {
+      const ids = new Set(Object.keys(snapshot.val() ?? {}));
+      for (const [id, unsubscribe] of chatWatches) {
+        if (ids.has(id)) continue;
+        unsubscribe();
+        chatWatches.delete(id);
+        chats.delete(id);
+      }
+
+      for (const id of ids) {
+        if (chatWatches.has(id)) continue;
+        const unsubscribe = onValue(ref(db, `chats/${id}`), (chatSnapshot) => {
+          const chat = chatSnapshot.val();
+          if (!user || !chat?.members?.[user.uid]) return;
+          const peer = Object.keys(chat.members).find((uid) => uid !== user.uid);
+          if (!peer) return;
+          chats.set(id, { id, peer, lastText: chat.lastText, updatedAt: chat.updatedAt });
+          watchPeer(peer);
+          renderChats();
+        }, (error) => status("listStatus", describeError(error), true));
+        chatWatches.set(id, unsubscribe);
+      }
+      status("listStatus", ids.size ? "" : "Пока нет чатов.");
+      renderChats();
+    }
+
+    function renderHistory(snapshot) {
+      const history = byId("history");
+      const atBottom = history.scrollHeight - history.scrollTop - history.clientHeight < 96;
+      const fragment = document.createDocumentFragment();
+      let previousDay = "";
+      snapshot.forEach((child) => {
+        const message = child.val();
+        if (typeof message.text !== "string") return;
+        if (typeof message.createdAt === "number") {
+          const day = new Date(message.createdAt).toDateString();
+          if (day !== previousDay) {
+            const divider = document.createElement("p");
+            divider.className = "day";
+            divider.textContent = date.format(message.createdAt);
+            fragment.append(divider);
+            previousDay = day;
+          }
+        }
+
+        const bubble = document.createElement("article");
+        bubble.className = message.author === user?.uid ? "message mine" : "message";
+        bubble.append(document.createTextNode(message.text));
+        if (typeof message.createdAt === "number") {
+          const stamp = document.createElement("time");
+          stamp.dateTime = new Date(message.createdAt).toISOString();
+          stamp.textContent = time.format(message.createdAt);
+          bubble.append(stamp);
+        }
+        fragment.append(bubble);
+      });
+      history.replaceChildren(fragment);
+      if (atBottom) history.scrollTop = history.scrollHeight;
+    }
+
+    function openChat(chat) {
+      stopHistory?.();
+      active = chat;
+      watchPeer(chat.peer);
+      byId("shell").classList.add("chat-open");
+      byId("emptyRoom").hidden = true;
+      byId("roomHeader").hidden = false;
+      byId("history").hidden = false;
+      byId("messageForm").hidden = false;
+      byId("history").replaceChildren();
+      byId("messageInput").value = "";
+      status("messageStatus");
+      renderRoomHeader();
+      renderChats();
+
+      const messages = query(ref(db, `chats/${chat.id}/messages`), orderByKey(), limitToLast(100));
+      stopHistory = onValue(messages, renderHistory, (error) => status("messageStatus", describeError(error), true));
+    }
+
+    function resetSession() {
+      for (const unsubscribe of subscriptions) unsubscribe();
+      for (const unsubscribe of chatWatches.values()) unsubscribe();
+      for (const unsubscribe of peerWatches.values()) unsubscribe();
+      stopHistory?.();
+      stopHistory = undefined;
+      subscriptions = [];
+      chatWatches.clear();
+      peerWatches.clear();
+      peerProfiles.clear();
+      chats.clear();
+      giftRequests.clear();
+      ownProfile = {};
+      active = null;
+      found = null;
+      recipient = null;
+      selectedGift = null;
+      received = [];
+      balance = 0;
+      lookupVersion++;
+      byId("shell").classList.remove("chat-open");
+      byId("emptyRoom").hidden = false;
+      byId("roomHeader").hidden = true;
+      byId("history").hidden = true;
+      byId("history").replaceChildren();
+      byId("messageForm").hidden = true;
+      status("messageStatus");
+      renderChats();
+    }
+
+    function openProfile(heading = "Мой профиль") {
+      byId("profileHeading").textContent = heading;
+      byId("profileName").value = ownProfile.name ?? "";
+      byId("profileUsername").readOnly = Boolean(ownProfile.username);
+      byId("profileUsername").value = ownProfile.username ? `@${ownProfile.username}` : "";
+      byId("copyHandle").hidden = !ownProfile.username;
+      byId("usernameHint").textContent = ownProfile.username
+        ? "По этому @username тебя могут найти в SockerGram."
+        : "От 5 до 32 символов. Латинские буквы, цифры и подчёркивания.";
+      status("profileStatus");
+      showDialog("profileDialog");
+    }
+
+    function openLookup() {
+      found = null;
+      lookupVersion++;
+      byId("lookupInput").value = "";
+      byId("lookupResult").hidden = true;
+      status("lookupStatus");
+      showDialog("lookupDialog");
+    }
+
+    function stars(value) {
+      return `${number.format(value)} ⭐`;
+    }
+
+    function showGifts(peer = null, tab = "catalog") {
+      recipient = peer;
+      giftTab = tab;
+      selectedGift = null;
+      status("giftStatus");
+      showDialog("giftDialog");
+      renderGifts();
+    }
+
+    function renderGifts() {
+      byId("balance").textContent = stars(balance);
+      byId("walletBalance").textContent = `Баланс ${stars(balance)}`;
+      byId("giftHeading").textContent = "Подарки";
+      byId("giftRecipient").textContent = recipient ? `Для ${profileFor(recipient).name || "пользователя"}` : "";
+      for (const button of document.querySelectorAll("[data-gift-tab]")) {
+        button.setAttribute("aria-pressed", String(button.dataset.giftTab === giftTab));
+      }
+
+      const content = byId("giftContent");
+      content.hidden = Boolean(selectedGift);
+      byId("giftForm").hidden = !selectedGift;
+      if (selectedGift) {
+        byId("giftPreviewImage").src = selectedGift.image;
+        byId("giftPreviewName").textContent = selectedGift.title;
+        byId("giftSource").hidden = !selectedGift.source;
+        if (selectedGift.source) byId("giftSource").href = selectedGift.source;
+        byId("giftSend").textContent = giftBusy ? "Отправляем…" : `Подарить за ${stars(selectedGift.price)}`;
+        return;
+      }
+
+      content.replaceChildren();
+      if (giftTab === "collection") {
+        const list = document.createElement("div");
+        list.className = "stack";
+        for (const record of received) {
+          const gift = GIFTS.find((item) => item.id === record.giftId);
+          if (!gift) continue;
+
+          const card = document.createElement("article");
+          card.className = "row gift-received";
+          const image = document.createElement("img");
+          image.src = gift.image;
+          image.alt = "";
+
+          const body = document.createElement("div");
+          body.className = "grow";
+          const title = document.createElement("strong");
+          title.textContent = gift.title;
+          const sender = document.createElement("p");
+          sender.className = "muted";
+          sender.textContent = record.senderName ? `От ${record.senderName}` : "Полученный подарок";
+          body.append(title, sender);
+
+          if (record.note) {
+            const note = document.createElement("p");
+            note.className = "gift-note";
+            note.textContent = record.note;
+            body.append(note);
+          }
+          card.append(image, body);
+          list.append(card);
+        }
+        if (!list.childNodes.length) list.textContent = "Полученных подарков пока нет.";
+        content.append(list);
+        return;
+      }
+
+      const grid = document.createElement("div");
+      grid.className = "gift-grid";
+      for (const gift of GIFTS) {
+        const card = document.createElement("button");
+        card.className = "gift-card";
+        card.type = "button";
+        card.disabled = giftBusy;
+        const image = document.createElement("img");
+        image.src = gift.image;
+        image.alt = "";
+        const name = document.createElement("span");
+        name.textContent = gift.title;
+        const price = document.createElement("span");
+        price.className = "wallet";
+        price.textContent = stars(gift.price);
+        card.append(image, name, price);
+
+        card.addEventListener("click", () => {
+          if (!recipient) {
+            status("giftStatus", "Чтобы подарить звёздный подарок, открой чат и нажми 🎁.");
+            return;
+          }
+          selectedGift = gift;
+          byId("giftNote").value = "";
+          status("giftStatus");
+          renderGifts();
+        });
+        grid.append(card);
+      }
+      content.append(grid);
+    }
+
+    let theme = localStorage.getItem("sockergram-theme") === "light" ? "light" : "dark";
+    function applyTheme() {
+      document.documentElement.dataset.theme = theme;
+      byId("themeLabel").textContent = theme === "dark" ? "Светлая тема" : "Тёмная тема";
+    }
+    applyTheme();
+
+    document.querySelectorAll("[data-close]").forEach((button) => {
+      button.addEventListener("click", () => button.closest("dialog").close());
+    });
+    byId("menuButton").onclick = () => showDialog("drawer");
+    byId("menuChats").onclick = () => byId("drawer").close();
+    byId("menuNewChat").onclick = byId("newChatButton").onclick = openLookup;
+    byId("menuProfile").onclick = () => openProfile();
+    byId("menuSettings").onclick = () => openProfile("Настройки профиля");
+    byId("menuWallet").onclick = () => showDialog("walletDialog");
+    byId("menuGifts").onclick = () => showGifts(null, "collection");
+    byId("roomGiftButton").onclick = () => { if (active) showGifts(active.peer); };
+    byId("walletCatalog").onclick = () => showGifts();
+    byId("logoutButton").onclick = () => signOut(auth);
+    byId("backButton").onclick = () => byId("shell").classList.remove("chat-open");
+    byId("search").addEventListener("input", renderChats);
+
+    byId("themeButton").onclick = () => {
+      theme = theme === "dark" ? "light" : "dark";
+      localStorage.setItem("sockergram-theme", theme);
+      applyTheme();
+    };
+
+    byId("lookupInput").addEventListener("input", () => {
+      lookupVersion++;
+      found = null;
+      byId("lookupResult").hidden = true;
+      status("lookupStatus");
+    });
+
+    for (const button of document.querySelectorAll("[data-gift-tab]")) {
+      button.addEventListener("click", () => {
+        if (giftBusy) return;
+        giftTab = button.dataset.giftTab;
+        selectedGift = null;
+        status("giftStatus");
+        renderGifts();
+      });
+    }
+
+    byId("giftBack").onclick = () => {
+      if (giftBusy) return;
+      selectedGift = null;
+      status("giftStatus");
+      renderGifts();
+    };
+
+    byId("copyHandle").onclick = async () => {
+      try {
+        await navigator.clipboard.writeText(`@${ownProfile.username}`);
+        status("profileStatus", "Имя пользователя скопировано.");
+      } catch {
+        byId("profileUsername").select();
+        status("profileStatus", "Скопируй выделенное имя пользователя.");
+      }
+    };
+
+    bindForm("authForm", "authStatus", async (action) => {
+      const email = byId("email").value.trim();
+      const password = byId("password").value;
+      if (action === "register") await createUserWithEmailAndPassword(auth, email, password);
+      else await signInWithEmailAndPassword(auth, email, password);
+      byId("password").value = "";
+    });
+
+    onAuthStateChanged(auth, (account) => {
+      resetSession();
+      user = account;
+      byId("authView").hidden = Boolean(user);
+      byId("shell").hidden = !user;
+      document.querySelector("dialog[open]")?.close();
+      if (!user) return;
+
+      let firstProfile = true;
+      subscriptions.push(
+        onValue(ref(db, `publicProfiles/${user.uid}`), (snapshot) => {
+          ownProfile = snapshot.val() ?? {};
+          renderOwnProfile();
+          if (firstProfile && !ownProfile.username) openProfile("Выбери @username");
+          firstProfile = false;
+        }, (error) => status("listStatus", describeError(error), true)),
+
+        onValue(ref(db, `inbox/${user.uid}`), syncInbox, (error) => {
+          status("listStatus", describeError(error), true);
+        }),
+
+        onValue(ref(db, `wallets/${user.uid}/balance`), (snapshot) => {
+          balance = Number(snapshot.val()) || 0;
+          renderGifts();
+        }, (error) => status("giftStatus", describeError(error), true)),
+
+        onValue(ref(db, `receivedGifts/${user.uid}`), (snapshot) => {
+          received = Object.values(snapshot.val() ?? {}).sort((a, b) => b.createdAt - a.createdAt);
+          if (giftTab === "collection") renderGifts();
+        }, (error) => status("giftStatus", describeError(error), true))
+      );
+    });
+
+    bindForm("profileForm", "profileStatus", async () => {
+      const uid = user.uid;
+      const name = byId("profileName").value.trim();
+      const username = normalizeUsername(byId("profileUsername").value);
+      if (!name || !usernamePattern.test(username)) {
+        status("profileStatus", "Введи имя и корректный @username.", true);
+        return;
+      }
+
+      const profilePath = `publicProfiles/${uid}`;
+      if (ownProfile.username) {
+        await set(ref(db, `${profilePath}/name`), name);
+      } else {
+        const usernamePath = `usernames/${username}`;
+        const owner = (await get(ref(db, usernamePath))).val();
+        if (owner && owner !== uid) {
+          status("profileStatus", `@${username} уже занят.`, true);
+          return;
+        }
+        try {
+          await update(ref(db), {
+            [profilePath]: { name, username },
+            [usernamePath]: uid
+          });
+        } catch (error) {
+          const currentOwner = (await get(ref(db, usernamePath))).val();
+          if (!currentOwner || currentOwner === uid) throw error;
+          status("profileStatus", `@${username} уже занят.`, true);
+          return;
+        }
+      }
+      byId("profileUsername").value = `@${username}`;
+      byId("profileUsername").readOnly = true;
+      byId("copyHandle").hidden = false;
+      status("profileStatus", "Профиль сохранён.");
+    });
+
+    bindForm("lookupForm", "lookupStatus", async () => {
+      const version = ++lookupVersion;
+      const username = normalizeUsername(byId("lookupInput").value);
+      byId("lookupResult").hidden = true;
+      if (!usernamePattern.test(username)) {
+        status("lookupStatus", "Введи полный @username.", true);
+        return;
+      }
+
+      const uid = (await get(ref(db, `usernames/${username}`))).val();
+      if (version !== lookupVersion) return;
+      if (!uid || uid === user?.uid) {
+        status("lookupStatus", uid ? "Это твой @username." : "Пользователь не найден.");
+        return;
+      }
+      const profile = (await get(ref(db, `publicProfiles/${uid}`))).val();
+      if (version !== lookupVersion) return;
+      if (!profile || profile.username !== username) {
+        status("lookupStatus", "Пользователь не найден.");
+        return;
+      }
+
+      found = { uid, profile };
+      byId("foundName").textContent = profile.name;
+      byId("foundUsername").textContent = `@${username}`;
+      avatar(byId("foundAvatar"), profile.name, uid);
+      byId("lookupResult").hidden = false;
+    });
+
+    byId("startChat").onclick = async () => {
+      if (!found || !user) return;
+      const match = found;
+      const ownUid = user.uid;
+      const [first, second] = [ownUid, match.uid].sort();
+      const id = `${first.length}_${first}${second}`;
+      byId("startChat").disabled = true;
+      status("lookupStatus");
+
+      try {
+        const inboxPath = `inbox/${ownUid}/${id}`;
+        const existing = await get(ref(db, inboxPath));
+        if (!existing.exists()) {
+          try {
+            await update(ref(db), {
+              [`chats/${id}/creator`]: ownUid,
+              [`chats/${id}/peer`]: match.uid,
+              [`chats/${id}/members/${ownUid}`]: true,
+              [`chats/${id}/members/${match.uid}`]: true,
+              [inboxPath]: true,
+              [`inbox/${match.uid}/${id}`]: true
+            });
+          } catch (error) {
+            if (!(await get(ref(db, inboxPath))).exists()) throw error;
+          }
+        }
+        if (user?.uid !== ownUid || found !== match) return;
+        peerProfiles.set(match.uid, match.profile);
+        byId("lookupDialog").close();
+        openChat({ id, peer: match.uid });
+      } catch (error) {
+        status("lookupStatus", describeError(error), true);
+      } finally {
+        byId("startChat").disabled = false;
+      }
+    };
+
+    bindForm("messageForm", "messageStatus", async () => {
+      if (!active || !user) return;
+      const input = byId("messageInput");
+      const draft = input.value;
+      const text = draft.trim();
+      if (!text) return;
+
+      const id = active.id;
+      const path = `chats/${id}`;
+      const message = push(ref(db, `${path}/messages`));
+      await update(ref(db), {
+        [`${path}/messages/${message.key}`]: {
+          author: user.uid,
+          text,
+          createdAt: serverTimestamp()
+        },
+        [`${path}/lastText`]: text,
+        [`${path}/updatedAt`]: serverTimestamp()
+      });
+      if (active?.id === id && input.value === draft) input.value = "";
+    });
+
+    bindForm("giftForm", "giftStatus", async () => {
+      if (!recipient || !selectedGift || giftBusy || !user) return;
+
+      const sender = user.uid;
+      const recipientUid = recipient;
+      const gift = selectedGift;
+      const note = byId("giftNote").value.trim();
+      const key = JSON.stringify([sender, recipientUid, gift.id, note]);
+      const existingRequest = giftRequests.get(key);
+      if (balance < gift.price && !existingRequest) {
+        status("giftStatus", `Для подарка нужно ${stars(gift.price)}. На балансе ${stars(balance)}.`, true);
+        return;
+      }
+
+      const requestId = existingRequest ?? crypto.randomUUID();
+      giftRequests.set(key, requestId);
+      giftBusy = true;
+      renderGifts();
+
+      try {
+        await sendGift({ recipientUid, giftId: gift.id, requestId, note });
+        giftRequests.delete(key);
+        if (user?.uid === sender && recipient === recipientUid && selectedGift === gift) {
+          selectedGift = null;
+          status("giftStatus", `Подарок «${gift.title}» отправлен.`);
+        }
+      } catch (error) {
+        if (["functions/failed-precondition", "functions/invalid-argument", "functions/permission-denied"].includes(error.code)) {
+          giftRequests.delete(key);
+        }
+        if (user?.uid === sender && recipient === recipientUid && selectedGift === gift) {
+          status("giftStatus", describeError(error), true);
+        }
+      } finally {
+        giftBusy = false;
+        renderGifts();
+      }
+    });
+  </script>
+
+  <!-- Скопируй JSON из этого блока в Firebase → Realtime Database → Rules. -->
+  <script type="application/json" id="firebase-rules">
+  {
+    "rules": {
+      ".read": false,
+      ".write": false,
+
+      "publicProfiles": {
+        "$uid": {
+          ".read": "auth != null",
+          ".write": "auth != null && auth.uid === $uid && newData.exists() && (!data.child('username').exists() || newData.child('username').val() === data.child('username').val())",
+          ".validate": "newData.hasChildren(['name', 'username']) && newData.child('username').isString() && newData.parent().parent().child('usernames').child(newData.child('username').val()).val() === $uid",
+          "name": {
+            ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 48"
+          },
+          "username": {
+            ".validate": "newData.isString() && newData.val().matches(/^[a-z0-9_]{5,32}$/)"
+          },
+          "$other": { ".validate": false }
+        }
+      },
+
+      "usernames": {
+        "$username": {
+          ".read": "auth != null",
+          ".write": "auth != null && newData.val() === auth.uid && (!data.exists() || data.val() === auth.uid)",
+          ".validate": "$username.matches(/^[a-z0-9_]{5,32}$/) && newData.parent().parent().child('publicProfiles').child(auth.uid).child('username').val() === $username"
+        }
+      },
+
+      "chats": {
+        "$chatId": {
+          ".read": "auth != null && data.child('members').child(auth.uid).val() === true",
+          ".write": "auth != null && !data.exists() && newData.exists() && newData.child('creator').val() === auth.uid",
+          ".validate": "newData.hasChildren(['creator', 'peer', 'members']) && newData.child('creator').isString() && newData.child('peer').isString() && newData.child('creator').val() !== newData.child('peer').val() && newData.child('members').child(newData.child('creator').val()).val() === true && newData.child('members').child(newData.child('peer').val()).val() === true",
+          "creator": {
+            ".validate": "newData.isString() && newData.val() === auth.uid"
+          },
+          "peer": {
+            ".validate": "newData.isString() && newData.val().matches(/^[A-Za-z0-9_-]{1,128}$/) && root.child('publicProfiles').child(newData.val()).child('name').exists()"
+          },
+          "members": {
+            "$uid": {
+              ".validate": "newData.val() === true && ($uid === newData.parent().parent().child('creator').val() || $uid === newData.parent().parent().child('peer').val())"
+            }
+          },
+          "messages": {
+            "$messageId": {
+              ".write": "auth != null && root.child('chats').child($chatId).child('members').child(auth.uid).val() === true && !data.exists() && newData.exists()",
+              ".validate": "newData.hasChildren(['author', 'text', 'createdAt'])",
+              "author": {
+                ".validate": "newData.val() === auth.uid"
+              },
+              "text": {
+                ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 4000"
+              },
+              "createdAt": {
+                ".validate": "newData.isNumber() && newData.val() === now"
+              },
+              "$other": { ".validate": false }
+            }
+          },
+          "lastText": {
+            ".write": "auth != null && root.child('chats').child($chatId).child('members').child(auth.uid).val() === true && newData.exists()",
+            ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 4000"
+          },
+          "updatedAt": {
+            ".write": "auth != null && root.child('chats').child($chatId).child('members').child(auth.uid).val() === true && newData.exists()",
+            ".validate": "newData.isNumber() && newData.val() === now"
+          },
+          "$other": { ".validate": false }
+        }
+      },
+
+      "inbox": {
+        "$uid": {
+          ".read": "auth != null && auth.uid === $uid",
+          "$chatId": {
+            ".write": "auth != null && newData.val() === true && newData.parent().parent().parent().child('chats').child($chatId).child('members').child(auth.uid).val() === true && newData.parent().parent().parent().child('chats').child($chatId).child('members').child($uid).val() === true"
+          }
+        }
+      },
+
+      "wallets": {
+        "$uid": {
+          "balance": { ".read": "auth != null && auth.uid === $uid" }
+        }
+      },
+
+      "receivedGifts": {
+        "$uid": { ".read": "auth != null && auth.uid === $uid" }
+      }
+    }
+  }
+  </script>
+</body>
+</html>
