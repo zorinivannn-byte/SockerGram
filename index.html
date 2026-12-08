@@ -1,0 +1,623 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>SockerGram</title>
+  <link rel="icon" href="https://cdn.simpleicons.org/telegram/3390EC">
+  <style>
+    :root {
+      color-scheme: light dark;
+      font: 15px/1.45 system-ui, sans-serif;
+      --panel: #fff;
+      --ink: #202b35;
+      --muted: #597083;
+      --line: #dbe5ed;
+      --chat: #dce9f1;
+      --bubble: #dbf3ff;
+      --blue: #176eb3;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --panel: #17212b;
+        --ink: #edf4fa;
+        --muted: #a4bacd;
+        --line: #314354;
+        --chat: #101922;
+        --bubble: #254b66;
+        --blue: #206fae;
+      }
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--chat); color: var(--ink); }
+    button, input { font: inherit; }
+    button { cursor: pointer; }
+    button:disabled { cursor: wait; opacity: .6; }
+    input {
+      width: 100%; min-width: 0; padding: 10px 12px; border: 1px solid var(--line);
+      border-radius: 10px; background: var(--panel); color: var(--ink);
+    }
+    button, .nav-button {
+      border: 0; border-radius: 10px; padding: 10px 14px;
+      background: var(--blue); color: white;
+    }
+    .plain { background: transparent; color: var(--ink); }
+    .plain:hover, .conversation:hover { background: var(--chat); }
+    [hidden] { display: none !important; }
+    h1, h2, h3, p { margin: 0; }
+    h1, h2 { font-size: 18px; }
+    .muted, small { color: var(--muted); }
+    .status { overflow-wrap: anywhere; }
+    .auth {
+      max-width: 420px; margin: 8vh auto; padding: 24px;
+      background: var(--panel); border-radius: 18px;
+      display: grid; gap: 14px;
+    }
+    .brand, .row { display: flex; align-items: center; gap: 10px; }
+    .brand img { width: 34px; height: 34px; }
+    .actions { display: flex; flex-wrap: wrap; gap: 8px; }
+    .app { display: grid; grid-template-columns: minmax(270px, 340px) minmax(0, 1fr); height: 100dvh; }
+    aside, header, footer, dialog { background: var(--panel); }
+    aside { display: flex; flex-direction: column; border-right: 1px solid var(--line); min-height: 0; }
+    header, footer { display: flex; align-items: center; gap: 8px; padding: 12px; }
+    header { border-bottom: 1px solid var(--line); }
+    footer { padding-bottom: max(12px, env(safe-area-inset-bottom)); }
+    header h2 { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+    .sidebar-tools { padding: 10px 12px; display: grid; gap: 8px; }
+    .conversations { overflow: auto; }
+    .conversation {
+      display: grid; width: 100%; gap: 3px; padding: 12px 16px; text-align: left;
+      background: transparent; color: var(--ink); border-radius: 0;
+    }
+    .conversation[aria-current="true"] { background: var(--blue); color: white; }
+    .conversation[aria-current="true"] small { color: white; }
+    .conversation strong, .conversation small { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+    .room { min-height: 0; min-width: 0; display: flex; flex-direction: column; }
+    .empty { margin: auto; padding: 20px; text-align: center; color: var(--muted); }
+    .messages { flex: 1; overflow: auto; padding: 16px clamp(10px, 5vw, 64px); }
+    .message {
+      width: fit-content; max-width: min(86%, 650px); margin: 0 auto 8px 0; padding: 8px 12px;
+      border-radius: 14px; background: var(--panel); overflow-wrap: anywhere; white-space: pre-wrap;
+    }
+    .mine { margin-left: auto; margin-right: 0; background: var(--bubble); }
+    .message small { display: block; text-align: right; margin-top: 3px; }
+    #appStatus { padding: 6px 12px; }
+    dialog {
+      width: min(480px, calc(100vw - 24px)); max-height: 85dvh; padding: 18px;
+      color: var(--ink); border: 1px solid var(--line); border-radius: 16px;
+    }
+    dialog::backdrop { background: #08162680; }
+    .dialog-heading { justify-content: space-between; margin-bottom: 12px; }
+    nav, .gift-list { display: grid; gap: 8px; }
+    nav button { text-align: left; }
+    .gift {
+      display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; align-items: center;
+      gap: 10px; padding: 10px; border: 1px solid var(--line); border-radius: 12px;
+    }
+    .gift img { width: 40px; height: 40px; object-fit: contain; }
+    .gift button { padding: 8px; }
+    a { color: inherit; }
+    .mobile { display: none; }
+    @media (max-width: 680px) {
+      .app { grid-template-columns: minmax(0, 1fr); }
+      .app .room, .app.chat-open aside { display: none; }
+      .app.chat-open .room { display: flex; }
+      .mobile { display: inline-block; }
+      .auth { margin: 24px 12px; }
+    }
+  </style>
+</head>
+<body>
+  <!--
+    Сохраните как index.html и откройте через локальный HTTP-сервер или Firebase Hosting.
+    В Firebase Console включите Authentication → Email/Password.
+    Перед публикацией настройте Realtime Database Rules с запретом по умолчанию.
+    Эта страница использует следующие пути:
+
+      publicProfiles/{uid}       — имя пользователя, запись только владельцем.
+      chats/{chatId}             — members, updatedAt и lastText. Чтение только участниками.
+      chats/{chatId}/messages    — сообщения. Создание только участником с author == auth.uid.
+      inbox/{uid}/{chatId}        — список чатов. Чтение только владельцем.
+      wallets/{uid}/balance       — баланс. Чтение владельцем, запись только сервером.
+      receivedGifts/{uid}/{id}    — полученные подарки. Чтение владельцем, запись только сервером.
+
+    Правила должны разрешать создание чата ровно на двоих, запрещать изменение его
+    участников и разрешать создание записи inbox только для участника этого чата.
+    Для проверки исходного состояния и многопутевых записей используйте правила RTDB
+    и проверьте их в Emulator Suite перед публикацией.
+
+    Отправка подарков вызывает отдельную Firebase Callable Function sendGift
+    в регионе us-central1. Она принимает {recipientUid, giftId, requestId}.
+    На сервере проверьте авторизацию, получателя и giftId, возьмите цену из серверного
+    каталога, атомарно спишите звёзды и выдайте подарок. Обрабатывайте повторный
+    requestId идемпотентно. При нехватке звёзд возвращайте failed-precondition.
+    HTML показывает баланс и полученные подарки из RTDB. Начисление и покупка
+    реальных Telegram Stars в эту страницу не входят.
+    Иконка Telegram загружается из Simple Icons. Картинки каталога загружаются
+    из Twemoji и Material Design Icons. Это иллюстрации, а не NFT Telegram.
+  -->
+  <main id="authView" class="auth">
+    <div class="brand">
+      <img src="https://cdn.simpleicons.org/telegram/3390EC" alt="">
+      <h1>SockerGram</h1>
+    </div>
+    <form id="authForm" class="auth-fields">
+      <label for="email">Электронная почта</label>
+      <input id="email" type="email" autocomplete="email" required>
+      <label for="password">Пароль</label>
+      <input id="password" type="password" minlength="6" autocomplete="current-password" required>
+      <p class="actions" style="margin-top: 12px">
+        <button type="submit" value="login">Войти</button>
+        <button type="submit" value="register">Создать аккаунт</button>
+      </p>
+    </form>
+    <p id="authStatus" class="status muted" role="status"></p>
+  </main>
+
+  <main id="app" class="app" hidden>
+    <aside>
+      <header>
+        <button id="menuButton" class="plain" aria-label="Открыть меню">☰</button>
+        <h2>SockerGram</h2>
+      </header>
+      <div class="sidebar-tools">
+        <input id="search" type="search" placeholder="Поиск по чатам" aria-label="Поиск по чатам">
+        <button id="newChatButton">Новый чат</button>
+      </div>
+      <div id="conversations" class="conversations" aria-label="Чаты"></div>
+    </aside>
+    <section class="room" aria-label="Переписка">
+      <p id="empty" class="empty">Выберите чат или создайте новый по ID пользователя.</p>
+      <header id="roomHeader" hidden>
+        <button id="back" class="plain mobile" aria-label="Вернуться к чатам">←</button>
+        <h2 id="roomTitle"></h2>
+        <button id="roomGifts" class="plain">Подарок</button>
+      </header>
+      <div id="messages" class="messages" role="log" aria-label="Сообщения" hidden></div>
+      <p id="appStatus" class="status muted" role="status" hidden></p>
+      <form id="composer" hidden>
+        <footer>
+          <input id="messageText" placeholder="Сообщение" aria-label="Сообщение" maxlength="4000" required>
+          <button type="submit">Отправить</button>
+        </footer>
+      </form>
+    </section>
+  </main>
+
+  <dialog id="menu">
+    <div class="row dialog-heading">
+      <h2>SockerGram</h2>
+      <button class="plain" data-close aria-label="Закрыть меню">✕</button>
+    </div>
+    <nav aria-label="Меню">
+      <button class="plain" data-close>Чаты</button>
+      <button class="plain" id="menuNewChat">Новый чат</button>
+      <button class="plain" id="menuProfile">Мой профиль</button>
+      <button class="plain" id="menuGifts">Мои звёзды и подарки</button>
+      <button class="plain" id="logout">Выйти</button>
+    </nav>
+  </dialog>
+
+  <dialog id="profile">
+    <div class="row dialog-heading">
+      <h2>Мой профиль</h2>
+      <button class="plain" data-close aria-label="Закрыть профиль">✕</button>
+    </div>
+    <form id="profileForm">
+      <label for="displayName">Имя</label>
+      <input id="displayName" maxlength="48" required>
+      <button type="submit" style="margin: 8px 0">Сохранить</button>
+    </form>
+    <label for="myUid">Ваш ID для новых чатов</label>
+    <input id="myUid" readonly>
+    <button id="copyUid" class="plain">Копировать ID</button>
+    <p id="profileStatus" class="status muted" role="status"></p>
+  </dialog>
+
+  <dialog id="newChat">
+    <div class="row dialog-heading">
+      <h2>Новый чат</h2>
+      <button class="plain" data-close aria-label="Закрыть">✕</button>
+    </div>
+    <form id="newChatForm">
+      <label for="recipientUid">ID пользователя</label>
+      <input id="recipientUid" autocomplete="off" maxlength="128" required>
+      <button type="submit" style="margin-top: 8px">Открыть чат</button>
+    </form>
+    <p id="newChatStatus" class="status muted" role="status"></p>
+  </dialog>
+
+  <dialog id="giftDialog">
+    <div class="row dialog-heading">
+      <h2 id="giftHeading">Подарки</h2>
+      <button class="plain" data-close aria-label="Закрыть">✕</button>
+    </div>
+    <p id="balance" class="muted"></p>
+    <p id="giftStatus" class="status" role="status" style="margin: 8px 0"></p>
+    <div id="giftList" class="gift-list"></div>
+  </dialog>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js";
+    import {
+      getAuth, onAuthStateChanged, createUserWithEmailAndPassword,
+      signInWithEmailAndPassword, signOut
+    } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js";
+    import {
+      getDatabase, ref, get, set, update, push, onValue, query,
+      orderByKey, limitToLast, serverTimestamp
+    } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-database.js";
+    import { getFunctions, httpsCallable } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-functions.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyD8oSNtNo2_c64pWqm-2_RY9_dX4ONVpNI",
+      authDomain: "forunger-f26f8.firebaseapp.com",
+      databaseURL: "https://forunger-f26f8-default-rtdb.firebaseio.com",
+      projectId: "forunger-f26f8",
+      storageBucket: "forunger-f26f8.firebasestorage.app",
+      messagingSenderId: "899002141281",
+      appId: "1:899002141281:web:6b4af47a92f89c36c1b820",
+      measurementId: "G-TDT89N6B26"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db = getDatabase(app);
+    const sendGift = httpsCallable(getFunctions(app, "us-central1"), "sendGift");
+
+    const twemoji = "https://cdn.jsdelivr.net/gh/jdecked/twemoji@15.1.0/assets/svg/";
+    const catalog = [
+      { id: "bear", name: "Мишка", price: 15, image: `${twemoji}1f9f8.svg` },
+      { id: "heart", name: "Сердечко", price: 25, image: `${twemoji}2764.svg` },
+      { id: "cigarette", name: "Сигарета", price: 200, image: `${twemoji}1f6ac.svg` },
+      { id: "hockey-mask", name: "Хоккейная маска", price: 1000, image: "https://api.iconify.design/mdi/hockey-mask.svg?color=%235a8bab" },
+      {
+        id: "resistance-dog", name: "Резистон дог", price: 10000,
+        image: `${twemoji}1f436.svg`, source: "https://t.me/nft/ResistanceDog-1"
+      }
+    ];
+
+    const $ = (id) => document.getElementById(id);
+    const number = new Intl.NumberFormat("ru-RU");
+    const clock = new Intl.DateTimeFormat("ru-RU", { hour: "2-digit", minute: "2-digit" });
+    const chats = new Map();
+    const chatSubscriptions = new Map();
+    const pendingGifts = new Map();
+    let subscriptions = [];
+    let stopMessages;
+    let account;
+    let activeChat;
+    let balance = 0;
+    let received = {};
+    let giftRecipient;
+    let sendingGift = false;
+
+    function status(id, text = "") {
+      $(id).textContent = text;
+      $(id).hidden = !text;
+    }
+
+    function openDialog(id) {
+      document.querySelector("dialog[open]")?.close();
+      $(id).showModal();
+    }
+
+    function roomVisible(visible) {
+      $("app").classList.toggle("chat-open", visible);
+      $("empty").hidden = visible;
+      for (const id of ["roomHeader", "messages", "composer"]) $(id).hidden = !visible;
+    }
+
+    function errorText(error) {
+      const messages = {
+        "auth/email-already-in-use": "Этот адрес уже зарегистрирован.",
+        "auth/invalid-credential": "Проверьте почту и пароль.",
+        "auth/weak-password": "В пароле должно быть хотя бы 6 символов.",
+        "auth/operation-not-allowed": "Включите Email/Password в настройках Firebase.",
+        "auth/network-request-failed": "Не удалось подключиться. Проверьте интернет.",
+        "functions/failed-precondition": "Недостаточно звёзд или подарок недоступен.",
+        "functions/not-found": "Не найдена функция отправки или получатель.",
+        "functions/unavailable": "Сервис подарков временно недоступен.",
+        "functions/internal": "Сервис подарков не подтвердил отправку.",
+        "permission_denied": "Firebase отклонила запрос. Проверьте правила базы."
+      };
+      return messages[String(error.code).toLowerCase()] ?? "Не удалось выполнить запрос.";
+    }
+
+    function busyForm(form, statusId, action) {
+      return async (event) => {
+        event.preventDefault();
+        const buttons = [...form.querySelectorAll("button[type=submit]")];
+        const actionName = event.submitter?.value;
+        if (buttons.some((button) => button.disabled)) return;
+        buttons.forEach((button) => { button.disabled = true; });
+        status(statusId);
+        try {
+          await action(actionName);
+        } catch (error) {
+          status(statusId, errorText(error));
+        } finally {
+          buttons.forEach((button) => { button.disabled = false; });
+        }
+      };
+    }
+
+    document.querySelectorAll("[data-close]").forEach((button) => {
+      button.onclick = () => button.closest("dialog").close();
+    });
+
+    $("authForm").onsubmit = busyForm($("authForm"), "authStatus", async (action) => {
+      const email = $("email").value.trim();
+      const password = $("password").value;
+      if (action === "register") {
+        await createUserWithEmailAndPassword(auth, email, password);
+        openDialog("profile");
+      } else {
+        await signInWithEmailAndPassword(auth, email, password);
+      }
+      $("password").value = "";
+    });
+
+    onAuthStateChanged(auth, (user) => {
+      subscriptions.forEach((unsubscribe) => unsubscribe());
+      chatSubscriptions.forEach((unsubscribe) => unsubscribe());
+      subscriptions = [];
+      chatSubscriptions.clear();
+      chats.clear();
+      pendingGifts.clear();
+      stopMessages?.();
+      stopMessages = undefined;
+      account = user;
+      activeChat = undefined;
+      giftRecipient = undefined;
+      received = {};
+      balance = 0;
+      $("app").hidden = !user;
+      $("authView").hidden = Boolean(user);
+      roomVisible(false);
+      renderChats();
+      if (!user) {
+        document.querySelector("dialog[open]")?.close();
+        return;
+      }
+      $("myUid").value = user.uid;
+      $("displayName").value = "";
+      subscriptions.push(
+        onValue(ref(db, `publicProfiles/${user.uid}`), (snapshot) => {
+          $("displayName").value = snapshot.val()?.name ?? "";
+        }),
+        onValue(ref(db, `inbox/${user.uid}`), syncInbox, (error) => {
+          $("conversations").textContent = errorText(error);
+        }),
+        onValue(ref(db, `wallets/${user.uid}/balance`), (snapshot) => {
+          balance = Number(snapshot.val()) || 0;
+          if ($("giftDialog").open) renderGifts();
+        }),
+        onValue(ref(db, `receivedGifts/${user.uid}`), (snapshot) => {
+          received = snapshot.val() ?? {};
+          if ($("giftDialog").open && !giftRecipient) renderGifts();
+        })
+      );
+    });
+
+    function syncInbox(snapshot) {
+      const ids = new Set(Object.keys(snapshot.val() ?? {}));
+      for (const [id, unsubscribe] of chatSubscriptions) {
+        if (!ids.has(id)) {
+          unsubscribe();
+          chatSubscriptions.delete(id);
+          chats.delete(id);
+        }
+      }
+      for (const id of ids) {
+        if (chatSubscriptions.has(id)) continue;
+        const unsubscribe = onValue(ref(db, `chats/${id}`), async (chatSnapshot) => {
+          const user = account;
+          const chat = chatSnapshot.val();
+          if (!user || !chat?.members?.[user.uid]) return;
+          const peerUid = Object.keys(chat.members).find((uid) => uid !== user.uid);
+          if (!peerUid) return;
+          const entry = { id, peerUid, name: chats.get(id)?.name ?? peerUid, ...{
+            lastText: chat.lastText, updatedAt: chat.updatedAt
+          } };
+          chats.set(id, entry);
+          renderChats();
+          const profile = await get(ref(db, `publicProfiles/${peerUid}`)).catch(() => null);
+          if (account !== user || chats.get(id) !== entry) return;
+          entry.name = profile?.val()?.name ?? peerUid;
+          if (activeChat?.id === id) $("roomTitle").textContent = entry.name;
+          renderChats();
+        });
+        chatSubscriptions.set(id, unsubscribe);
+      }
+      renderChats();
+    }
+
+    function renderChats() {
+      const search = $("search").value.trim().toLowerCase();
+      const entries = [...chats.values()].sort((a, b) => (b.updatedAt ?? 0) - (a.updatedAt ?? 0));
+      $("conversations").replaceChildren();
+      for (const chat of entries) {
+        if (!`${chat.name} ${chat.lastText ?? ""}`.toLowerCase().includes(search)) continue;
+        const button = document.createElement("button");
+        button.className = "conversation";
+        button.setAttribute("aria-current", String(chat.id === activeChat?.id));
+        const name = document.createElement("strong");
+        name.textContent = chat.name;
+        const preview = document.createElement("small");
+        preview.textContent = chat.lastText || "Чат создан";
+        button.append(name, preview);
+        button.onclick = () => openChat(chat);
+        $("conversations").append(button);
+      }
+    }
+
+    function openChat(chat) {
+      stopMessages?.();
+      activeChat = chat;
+      $("roomTitle").textContent = chat.name;
+      $("messages").replaceChildren();
+      status("appStatus");
+      roomVisible(true);
+      renderChats();
+      const recentMessages = query(ref(db, `chats/${chat.id}/messages`), orderByKey(), limitToLast(100));
+      stopMessages = onValue(recentMessages, (snapshot) => {
+        const list = $("messages");
+        const fragment = document.createDocumentFragment();
+        snapshot.forEach((child) => {
+          const message = child.val();
+          const bubble = document.createElement("div");
+          bubble.className = message.author === account?.uid ? "message mine" : "message";
+          bubble.textContent = message.text;
+          if (typeof message.createdAt === "number") {
+            const time = document.createElement("small");
+            time.textContent = clock.format(message.createdAt);
+            bubble.append(time);
+          }
+          fragment.append(bubble);
+        });
+        list.replaceChildren(fragment);
+        list.scrollTop = list.scrollHeight;
+      }, (error) => status("appStatus", errorText(error)));
+    }
+
+    $("menuButton").onclick = () => openDialog("menu");
+    $("menuProfile").onclick = () => openDialog("profile");
+    $("newChatButton").onclick = $("menuNewChat").onclick = () => openDialog("newChat");
+    $("logout").onclick = () => signOut(auth);
+    $("search").oninput = renderChats;
+    $("back").onclick = () => $("app").classList.remove("chat-open");
+
+    $("copyUid").onclick = async () => {
+      try {
+        await navigator.clipboard.writeText($("myUid").value);
+        status("profileStatus", "ID скопирован.");
+      } catch {
+        $("myUid").select();
+        status("profileStatus", "Скопируйте выделенный ID.");
+      }
+    };
+
+    $("profileForm").onsubmit = busyForm($("profileForm"), "profileStatus", async () => {
+      const name = $("displayName").value.trim();
+      if (!name) {
+        status("profileStatus", "Введите имя.");
+        return;
+      }
+      await set(ref(db, `publicProfiles/${account.uid}`), { name });
+      status("profileStatus", "Имя сохранено.");
+    });
+
+    $("newChatForm").onsubmit = busyForm($("newChatForm"), "newChatStatus", async () => {
+      const ownUid = account.uid;
+      const peerUid = $("recipientUid").value.trim();
+      if (!/^[A-Za-z0-9_-]{1,128}$/.test(peerUid) || peerUid === ownUid) {
+        status("newChatStatus", "Введите ID другого пользователя.");
+        return;
+      }
+      const profile = (await get(ref(db, `publicProfiles/${peerUid}`))).val();
+      if (!profile?.name) {
+        status("newChatStatus", "Пользователь не найден. Проверьте ID и попросите его сохранить имя в профиле.");
+        return;
+      }
+      const members = [ownUid, peerUid].sort();
+      const id = `${members[0].length}_${members.join("")}`;
+      const existing = await get(ref(db, `inbox/${ownUid}/${id}`));
+      if (!existing.exists()) {
+        await update(ref(db), {
+          [`chats/${id}/members/${ownUid}`]: true,
+          [`chats/${id}/members/${peerUid}`]: true,
+          [`inbox/${ownUid}/${id}`]: true,
+          [`inbox/${peerUid}/${id}`]: true
+        });
+      }
+      $("newChat").close();
+      $("recipientUid").value = "";
+      openChat({ id, peerUid, name: profile.name });
+    });
+
+    $("composer").onsubmit = busyForm($("composer"), "appStatus", async () => {
+      const text = $("messageText").value.trim();
+      if (!text || !activeChat) return;
+      const path = `chats/${activeChat.id}`;
+      const message = push(ref(db, `${path}/messages`));
+      await update(ref(db), {
+        [`${path}/messages/${message.key}`]: { text, author: account.uid, createdAt: serverTimestamp() },
+        [`${path}/lastText`]: text,
+        [`${path}/updatedAt`]: serverTimestamp()
+      });
+      if ($("messageText").value.trim() === text) $("messageText").value = "";
+    });
+
+    $("menuGifts").onclick = () => showGifts();
+    $("roomGifts").onclick = () => showGifts(activeChat);
+
+    function showGifts(recipient) {
+      giftRecipient = recipient;
+      status("giftStatus");
+      openDialog("giftDialog");
+      renderGifts();
+    }
+
+    function renderGifts() {
+      $("giftHeading").textContent = giftRecipient ? `Подарок для ${giftRecipient.name}` : "Мои звёзды и подарки";
+      $("balance").textContent = `Баланс · ${number.format(balance)} ⭐`;
+      const list = $("giftList");
+      list.replaceChildren();
+      const items = giftRecipient
+        ? catalog
+        : Object.values(received).reverse().map((record) => catalog.find((gift) => gift.id === record.giftId)).filter(Boolean);
+      if (!items.length) list.textContent = "Полученных подарков пока нет.";
+      for (const gift of items) {
+        const card = document.createElement("div");
+        card.className = "gift";
+        const image = document.createElement("img");
+        image.src = gift.image;
+        image.alt = "";
+        const name = document.createElement(gift.source ? "a" : "span");
+        name.textContent = gift.name;
+        if (gift.source) {
+          name.href = gift.source;
+          name.target = "_blank";
+          name.rel = "noopener noreferrer";
+        }
+        card.append(image, name);
+        if (giftRecipient) {
+          const button = document.createElement("button");
+          button.textContent = `${number.format(gift.price)} ⭐`;
+          button.setAttribute("aria-label", `Отправить «${gift.name}» за ${number.format(gift.price)} звёзд`);
+          button.disabled = sendingGift;
+          button.onclick = () => purchaseGift(gift, giftRecipient);
+          card.append(button);
+        }
+        list.append(card);
+      }
+    }
+
+    async function purchaseGift(gift, recipient) {
+      if (sendingGift) return;
+      if (balance < gift.price) {
+        status("giftStatus", `Для этого подарка нужно ${number.format(gift.price)} ⭐.`);
+        return;
+      }
+      const key = `${recipient.peerUid}/${gift.id}`;
+      const requestId = pendingGifts.get(key) ?? crypto.randomUUID();
+      pendingGifts.set(key, requestId);
+      sendingGift = true;
+      renderGifts();
+      status("giftStatus", "Отправляем подарок…");
+      try {
+        await sendGift({ recipientUid: recipient.peerUid, giftId: gift.id, requestId });
+        pendingGifts.delete(key);
+        if (giftRecipient === recipient) status("giftStatus", `Подарок «${gift.name}» отправлен.`);
+      } catch (error) {
+        if (error.code === "functions/failed-precondition") pendingGifts.delete(key);
+        if (giftRecipient === recipient) status("giftStatus", errorText(error));
+      } finally {
+        sendingGift = false;
+        if ($("giftDialog").open) renderGifts();
+      }
+    }
+  </script>
+</body>
+</html>
